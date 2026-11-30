@@ -18,6 +18,7 @@
     "test:e2e": "playwright test",
     "dev:server": "npm run dev --workspace server",
     "build:server": "npm run build --workspace server",
+    "vercel-build": "npm run build:server",
     "start:server": "npm run start --workspace server",
     "seed:products": "npm run seed:products --workspace server --",
     "check:api": "node scripts/check-api.mjs",
