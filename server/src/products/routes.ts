@@ -13,6 +13,16 @@ import type { ProductService } from './service.ts'
 export const PRODUCT_CACHE_CONTROL = 'public, max-age=60, stale-while-revalidate=3600'
 
 /**
+ * On its own, `Cache-Control` loses its `stale-while-revalidate` on Vercel: the CDN uses it and takes it
+ * out. With a header of its own for the CDN, the browser gets `Cache-Control` as it is written here.
+ * Other hosts give this header no meaning.
+ */
+const PRODUCT_CACHE_HEADERS = {
+  'Cache-Control': PRODUCT_CACHE_CONTROL,
+  'Vercel-CDN-Cache-Control': PRODUCT_CACHE_CONTROL,
+}
+
+/**
  * `GET /api/categories`: how many products each category has, for the category links of the
  * storefront, so that counting them never takes the whole catalog.
  */
@@ -24,7 +34,7 @@ export function createCategoriesRouter(service: ProductService) {
       id: category,
       count,
     }))
-    res.set('Cache-Control', PRODUCT_CACHE_CONTROL).json({ items })
+    res.set(PRODUCT_CACHE_HEADERS).json({ items })
   })
 
   return router
@@ -36,12 +46,12 @@ export function createProductsRouter(service: ProductService) {
 
   router.get('/', async (req, res) => {
     const page = await service.list(parseProductListQuery(req.query))
-    res.set('Cache-Control', PRODUCT_CACHE_CONTROL).json(page)
+    res.set(PRODUCT_CACHE_HEADERS).json(page)
   })
 
   router.get('/:id', async (req, res) => {
     const product = await service.get(parseProductId(req.params.id))
-    res.set('Cache-Control', PRODUCT_CACHE_CONTROL).json(product)
+    res.set(PRODUCT_CACHE_HEADERS).json(product)
   })
 
   return router

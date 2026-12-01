@@ -276,6 +276,7 @@ describe('GET /api/categories', () => {
       expect(count, id).toBe(catalog.filter((product) => product.category === id).length)
     }
     expect(response.headers.get('cache-control')).toBe(PRODUCT_CACHE_CONTROL)
+    expect(response.headers.get('vercel-cdn-cache-control')).toBe(PRODUCT_CACHE_CONTROL)
   })
 
   it('is read only', async () => {
@@ -293,6 +294,7 @@ describe('what a browser may keep', () => {
 
       expect(response.status, path).toBe(200)
       expect(response.headers.get('cache-control'), path).toBe(PRODUCT_CACHE_CONTROL)
+      expect(response.headers.get('vercel-cdn-cache-control'), path).toBe(PRODUCT_CACHE_CONTROL)
     }
     expect(PRODUCT_CACHE_CONTROL).toMatch(/max-age=\d+/)
     expect(PRODUCT_CACHE_CONTROL).toMatch(/stale-while-revalidate=\d+/)
@@ -304,6 +306,7 @@ describe('what a browser may keep', () => {
 
       expect(response.status, path).toBeGreaterThanOrEqual(400)
       expect(response.headers.get('cache-control'), path).toBe('no-store')
+      expect(response.headers.get('vercel-cdn-cache-control'), path).toBeNull()
     }
   })
 })
