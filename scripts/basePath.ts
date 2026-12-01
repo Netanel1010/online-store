@@ -3,7 +3,7 @@
  *
  * GitHub Pages serves the site from `https://<user>.github.io/online-store/`, so that is the default
  * and what every build without the variable gets. A host that serves the site from the root of its
- * own address (Netlify) builds with `VITE_BASE_PATH=/`.
+ * own address (Vercel) builds with `VITE_BASE_PATH=/`.
  *
  * The value has to be `/` or a path that starts and ends with `/`: anything else would build a site
  * whose assets and routes silently do not load, so it stops the build with a message instead.

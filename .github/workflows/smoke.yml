@@ -2,7 +2,7 @@ name: Smoke
 
 # A check of production that nobody has to remember to run: every night, and on demand, the deployed
 # API and the deployed site are checked from the outside, so a problem that appears while nothing is
-# being deployed (Atlas, Render, GitHub Pages, an expired setting) is noticed by the next morning
+# being deployed (Atlas, Vercel, GitHub Pages, an expired setting) is noticed by the next morning
 # instead of by a visitor. It is read-only: it creates no account and no data.
 #
 # It is not part of the deployment gate (`ci.yml`), and a failure here changes nothing that is live:
