@@ -5,11 +5,11 @@
 # Online Store
 
 **A Hebrew RTL store for PC components, built like a production system.**<br>
-A React frontend, an Express API, a real database, and a pipeline that only ships what has passed.
+A React frontend, an Express API, a real database, and automated checks on every pull request.
 
 <p align="center">
   <a href="https://github.com/Netanel1010/online-store/actions/workflows/ci.yml"><img src="https://github.com/Netanel1010/online-store/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/tests-4%2C916-brightgreen" alt="Tests">
+  <img src="https://img.shields.io/badge/tests-4%2C918-brightgreen" alt="Tests">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript strict">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://komarev.com/ghpvc/?username=Netanel1010&label=Profile%20views&color=0e75b6&style=flat" alt="Profile views">
@@ -24,7 +24,7 @@ A React frontend, an Express API, a real database, and a pipeline that only ship
 
 <img src="docs/images/storefront.jpg" alt="The storefront home page: a Hebrew right-to-left layout with a banner slider and the product categories" width="860">
 
-<sub>Hebrew RTL · React 19 + TypeScript · Express 5 · MongoDB Atlas · 4,916 automated tests</sub>
+<sub>Hebrew RTL · React 19 + TypeScript · Express 5 · MongoDB Atlas · 4,918 automated tests</sub>
 
 <p>
   <a href="#take-a-tour">Tour</a> ·
@@ -72,7 +72,7 @@ Open the [live demo](https://netanel1010.github.io/online-store/) and:
 | **Idempotent orders**  | Every attempt carries an `Idempotency-Key` backed by a unique index, so a retry can never place two orders: a repeated request returns the same order. | [0005](docs/adr/0005-orders-priced-and-deduplicated-by-the-api.md)                                         |
 | **Local-first cart**   | It is instant and works offline, and a small engine mirrors it to the account. Signing in merges the carts, and the server uses compare-and-swap.      | [0007](docs/adr/0007-local-first-cart-mirrored-to-the-account.md)                                          |
 | **Real API in tests**  | The browser tests talk to a stub that runs the actual API code over in-memory data, not to a hand-written mock.                                        | [0012](docs/adr/0012-tests-run-the-real-api-code.md)                                                       |
-| **Deployment gates**   | The site is published only after `verify`, `integration` and `e2e` pass, and the production API is checked first.                                      | [0011](docs/adr/0011-one-workflow-gates-both-deployments.md)                                               |
+| **Deployment gates**   | GitHub Pages is published only after `verify`, `integration` and `e2e` pass, and the production API is checked first. Vercel builds on its own.                                      | [0011](docs/adr/0011-one-workflow-gates-both-deployments.md)                                               |
 | **Security**           | scrypt passwords checked against a common-password list, opaque revocable sessions, an exact CORS allow-list, a Content-Security-Policy, security headers and rate limits.                      | [0003](docs/adr/0003-opaque-sessions-and-scrypt.md) · [0010](docs/adr/0010-in-house-limits-and-headers.md) · [0013](docs/adr/0013-csp-in-a-tag-and-favorites-for-each-person.md) |
 
 ## Project evolution
@@ -111,6 +111,7 @@ flowchart LR
 | API      | Vercel function      | Express 5 + TypeScript in [`server/`](server/README.md), run by [`api/index.js`](api/index.js) close to the database |
 | Database | MongoDB Atlas        | Collections: `products`, `users`, `sessions`, `carts`, `orders`                                                  |
 
+- **Two addresses, one API.** On Vercel, the site and the API share one address. The GitHub Pages site calls the same API from its own address, which the API's CORS list allows.
 - **Catalog.** Every page asks the API only for what it shows (search, filters, sorting and paging run in MongoDB). The site never loads the whole catalog.
 - **Cart.** It lives in the browser, and signing in merges a cart filled in while signed out with the account's. Details: [`docs/state-persistence.md`](docs/state-persistence.md).
 
@@ -189,6 +190,7 @@ The catalog, the accounts, the cart and the orders have a real backend. The chec
 | **Favorites in browser** | They are not stored in the account                                                                                                            |
 | **Cart limits**          | At most 50 different products and 99 units of each. Changes from another device appear at the next sign-in or page load                       |
 | **Orders are final**     | What was ordered cannot be cancelled or edited; only its simulated payment changes. There is no way yet to delete an account or its orders      |
+| **Limits per instance**  | The rate limits and the sign-in throttle are kept in the memory of each Vercel function instance, so they are not shared between instances |
 | **No stock or shipping** | Inventory, shipping and tax are outside the project scope                                                                                     |
 | **Suggestions wait**     | Search suggestions come from the API a moment after typing pauses, so they are not instant                                                    |
 
@@ -213,14 +215,14 @@ The accounts of the first, browser-only version of the site were never stored on
 
 <table align="center">
   <tr>
-    <td align="center" width="25%"><h3>2,811</h3><sub>site tests</sub></td>
+    <td align="center" width="25%"><h3>2,812</h3><sub>site tests</sub></td>
     <td align="center" width="25%"><h3>1,615</h3><sub>API tests</sub></td>
     <td align="center" width="25%"><h3>116</h3><sub>integration tests</sub></td>
-    <td align="center" width="25%"><h3>374</h3><sub>end-to-end tests</sub></td>
+    <td align="center" width="25%"><h3>375</h3><sub>end-to-end tests</sub></td>
   </tr>
 </table>
 
-<p align="center"><b>4,916 automated tests</b>, run on every pull request.</p>
+<p align="center"><b>4,918 automated tests</b>, run on every pull request.</p>
 
 | Layer         | Tool                           | Where                       |
 | ------------- | ------------------------------ | --------------------------- |
@@ -249,7 +251,7 @@ flowchart LR
 
 - **`verify`** runs formatting, linting, TypeScript, the site and API tests, the production build and the weight budget. **`integration`** runs the MongoDB tests against a database that exists only for the job, and **`e2e`** runs Playwright against the production build.
 - **`deploy`** runs on `main` only, after all three have passed: it checks the production API with [`scripts/check-api.mjs`](scripts/check-api.mjs) and then publishes the site to GitHub Pages.
-- **Vercel** builds the API and the second site by itself from `main` ([`vercel.json`](vercel.json)). It does not wait for the checks of the repository, so merge a pull request only after its checks have passed.
+- **Vercel** builds the API and the second site by itself from `main` ([`vercel.json`](vercel.json)). It does not wait for the checks of the repository, so merge a pull request only after its checks have passed. Preview deployments are not given the database connection string.
 
 <details>
 <summary><b>More about the workflows and the deployment</b></summary>
@@ -324,9 +326,10 @@ More commands, the map of the repository and common tasks: [`docs/development.md
 
 | Variable                         | Used by | Purpose                                                                                                                          |
 | -------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `VITE_API_URL`                   | Site    | Where the API is, read **when the site is built**. Defaults to `http://localhost:3001` in development. CI sets it from `API_URL` |
+| `VITE_API_URL`                   | Site    | Where the API is, read **when the site is built**. Defaults to `http://localhost:3001` in development. CI sets it from `API_URL`; on Vercel it is empty, because the API is on the same address |
 | `VITE_BASE_PATH`                 | Site    | The path the site is served from: `/online-store/` unless set, for example `/` on Vercel ([`vercel.json`](vercel.json))          |
-| `MONGODB_URI`, `CORS_ORIGINS`, … | API     | Described in [`server/README.md`](server/README.md#configuration). The `MONGODB_URI` secret never goes in a committed file       |
+| `MONGODB_URI`, `CORS_ORIGINS`, … | API     | Described in [`server/README.md`](server/README.md#configuration). The `MONGODB_URI` secret never goes in a committed file. On Vercel, [`api/index.js`](api/index.js) sets everything else |
+| `NODEJS_HELPERS`                 | Vercel  | Set to `0`, so Vercel does not add its own request and response helpers to Express. It and `MONGODB_URI` are set for Production only |
 
 </details>
 
