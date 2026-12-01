@@ -16,11 +16,11 @@ A React frontend, an Express API, a real database, and a pipeline that only ship
 </p>
 
 [🚀 **Live demo**](https://netanel1010.github.io/online-store/) ·
-[🌐 Second site (Netlify)](https://online-store-netanel.netlify.app/) ·
-[🔌 API health](https://online-store-api-9hz8.onrender.com/api/health) ·
+[🌐 Second site (Vercel)](https://online-store-beta-pearl.vercel.app/) ·
+[🔌 API health](https://online-store-beta-pearl.vercel.app/api/health) ·
 [📚 Docs](docs/README.md)
 
-<sub>The API runs on a free Render plan that sleeps when idle, so the first visit after a pause can take about a minute to load the products.</sub>
+<sub>The API runs as a Vercel function. After a pause it may have to start again, so the first products can take a little longer to load.</sub>
 
 <img src="docs/images/storefront.jpg" alt="The storefront home page: a Hebrew right-to-left layout with a banner slider and the product categories" width="860">
 
@@ -91,6 +91,7 @@ timeline
     section Production hardening
         2026-10-07 : Server cart and orders begin
         2026-10-08 : Catalog by ids : Docs, quality checks and information pages : Netlify
+        2026-12-01 : The API and the second site move to Vercel
 ```
 
 The original site is preserved in the [`legacy-v1`](https://github.com/Netanel1010/online-store/tree/legacy-v1) tag.
@@ -99,16 +100,16 @@ The original site is preserved in the [`legacy-v1`](https://github.com/Netanel10
 
 ```mermaid
 flowchart LR
-    U["Browser"] -->|"static files"| S["React site<br/>GitHub Pages · Netlify"]
-    S -->|"HTTPS + JSON<br/>Authorization: Bearer"| A["Express 5 API<br/>Render"]
+    U["Browser"] -->|"static files"| S["React site<br/>GitHub Pages · Vercel"]
+    S -->|"HTTPS + JSON<br/>Authorization: Bearer"| A["Express 5 API<br/>Vercel function"]
     A -->|"mongodb driver"| D[("MongoDB Atlas<br/>products · users · sessions<br/>carts · orders")]
 ```
 
-| Part     | Where                     | Details                                                                                 |
-| -------- | ------------------------- | --------------------------------------------------------------------------------------- |
-| Site     | GitHub Pages, Netlify     | React + Vite single-page app. GitHub Pages is the primary site, built by GitHub Actions |
-| API      | Render (free web service) | Express 5 + TypeScript in [`server/`](server/README.md), deployed from `main`           |
-| Database | MongoDB Atlas             | Collections: `products`, `users`, `sessions`, `carts`, `orders`                         |
+| Part     | Where                | Details                                                                                                          |
+| -------- | -------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Site     | GitHub Pages, Vercel | React + Vite single-page app. GitHub Pages is the primary site, built by GitHub Actions                          |
+| API      | Vercel function      | Express 5 + TypeScript in [`server/`](server/README.md), run by [`api/index.js`](api/index.js) close to the database |
+| Database | MongoDB Atlas        | Collections: `products`, `users`, `sessions`, `carts`, `orders`                                                  |
 
 - **Catalog.** Every page asks the API only for what it shows (search, filters, sorting and paging run in MongoDB). The site never loads the whole catalog.
 - **Cart.** It lives in the browser, and signing in merges a cart filled in while signed out with the account's. Details: [`docs/state-persistence.md`](docs/state-persistence.md).
@@ -206,7 +207,7 @@ The accounts of the first, browser-only version of the site were never stored on
 | **Database**        | MongoDB Atlas with the official `mongodb` driver              |
 | **Testing**         | Vitest · React Testing Library · Playwright · axe-core        |
 | **Code quality**    | ESLint · Prettier                                             |
-| **CI/CD & hosting** | GitHub Actions · GitHub Pages · Netlify (site) · Render (API) |
+| **CI/CD & hosting** | GitHub Actions · GitHub Pages (site) · Vercel (site and API)  |
 
 ## Testing
 
@@ -243,13 +244,12 @@ flowchart LR
     T["Pull request<br/>or push to main"] --> C["ci.yml<br/>verify · integration · e2e"]
     C -->|"all passed, on main"| D["deploy:<br/>check-api, then publish"]
     D --> GP["GitHub Pages"]
-    C -->|"checks pass"| R["Render deploys the API"]
-    M["Push to main"] -.->|"builds on its own"| N["Netlify"]
+    M["Push to main"] -.->|"builds on its own"| V["Vercel:<br/>second site and API"]
 ```
 
 - **`verify`** runs formatting, linting, TypeScript, the site and API tests, the production build and the weight budget. **`integration`** runs the MongoDB tests against a database that exists only for the job, and **`e2e`** runs Playwright against the production build.
-- **`deploy`** runs on `main` only, after all three have passed: it checks the production API with [`scripts/check-api.mjs`](scripts/check-api.mjs) and then publishes the site to GitHub Pages. Render deploys the API from `main` once the same checks pass ([`render.yaml`](render.yaml)).
-- **Netlify** builds the second site by itself from `main`. It does not wait for the checks of the repository.
+- **`deploy`** runs on `main` only, after all three have passed: it checks the production API with [`scripts/check-api.mjs`](scripts/check-api.mjs) and then publishes the site to GitHub Pages.
+- **Vercel** builds the API and the second site by itself from `main` ([`vercel.json`](vercel.json)). It does not wait for the checks of the repository, so merge a pull request only after its checks have passed.
 
 <details>
 <summary><b>More about the workflows and the deployment</b></summary>
@@ -325,7 +325,7 @@ More commands, the map of the repository and common tasks: [`docs/development.md
 | Variable                         | Used by | Purpose                                                                                                                          |
 | -------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `VITE_API_URL`                   | Site    | Where the API is, read **when the site is built**. Defaults to `http://localhost:3001` in development. CI sets it from `API_URL` |
-| `VITE_BASE_PATH`                 | Site    | The path the site is served from: `/online-store/` unless set, for example `/` on Netlify ([`netlify.toml`](netlify.toml))       |
+| `VITE_BASE_PATH`                 | Site    | The path the site is served from: `/online-store/` unless set, for example `/` on Vercel ([`vercel.json`](vercel.json))          |
 | `MONGODB_URI`, `CORS_ORIGINS`, … | API     | Described in [`server/README.md`](server/README.md#configuration). The `MONGODB_URI` secret never goes in a committed file       |
 
 </details>
@@ -344,8 +344,8 @@ public/       Static assets and the product data that the seed copies to MongoDB
 scripts/      Build helpers and the production checks (check-api, check-site, bundle budget)
 docs/         Architecture, decision records, OpenAPI, runbook, testing, deployment
 .github/      Workflows, Dependabot, the pull request template
-render.yaml   Render Blueprint of the production API
-netlify.toml  Build settings of the second site
+api/          The entry of the API on Vercel
+vercel.json   Build settings of the API and the second site on Vercel
 ```
 
 </details>
