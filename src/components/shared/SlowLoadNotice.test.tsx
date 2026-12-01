@@ -31,7 +31,7 @@ describe('SlowLoadNotice', () => {
 
     const notice = screen.getByRole('status')
     expect(notice).toHaveTextContent(MESSAGE)
-    expect(notice).toHaveTextContent('נרדם')
+    expect(notice).toHaveTextContent('ייתכן ששרת האתר עולה מחדש אחרי הפסקה')
     expect(notice).toHaveTextContent('אין צורך לרענן')
   })
 

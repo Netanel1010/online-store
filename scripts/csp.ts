@@ -53,7 +53,7 @@ export function contentSecurityPolicy(apiUrl: string | undefined): string {
 /** What only a response header can say: that no page may put the site in a frame. */
 export const HEADER_ONLY_DIRECTIVES = "frame-ancestors 'none'"
 
-/** The same policy as an HTTP header, for a host that can send one (Netlify): the tag's directives and the header-only ones. */
+/** The same policy as an HTTP header, for a host that can send one (Vercel): the tag's directives and the header-only ones. */
 export function contentSecurityPolicyHeader(apiUrl: string | undefined): string {
   return `${contentSecurityPolicy(apiUrl)}; ${HEADER_ONLY_DIRECTIVES}`
 }

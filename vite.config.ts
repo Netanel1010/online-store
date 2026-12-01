@@ -50,7 +50,7 @@ function contentSecurityPolicy(apiUrl: string | undefined, enabled: boolean): Pl
 
 // The site is served from https://<user>.github.io/online-store/ in production, so assets and the
 // router basename use that sub-path unless VITE_BASE_PATH says otherwise: a host that serves the site
-// from the root of its own address builds with VITE_BASE_PATH=/ (see netlify.toml). Dev serves from "/".
+// from the root of its own address builds with VITE_BASE_PATH=/ (see vercel.json). Dev serves from "/".
 export default defineConfig(({ command, mode }) => ({
   base:
     command === 'build'
