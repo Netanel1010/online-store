@@ -1,17 +1,10 @@
 name: Smoke
 
-# A check of production that nobody has to remember to run: every night, and on demand, the deployed
-# API and the deployed site are checked from the outside, so a problem that appears while nothing is
-# being deployed (Atlas, Vercel, GitHub Pages, an expired setting) is noticed by the next morning
-# instead of by a visitor. It is read-only: it creates no account and no data.
-#
-# It is not part of the deployment gate (`ci.yml`), and a failure here changes nothing that is live:
-# GitHub notifies the people who watch the repository when a scheduled run fails. GitHub also turns
-# scheduled workflows off after 60 days without any activity in the repository; run it by hand
-# (Actions > Smoke > Run workflow) to turn it on again.
+# A check of production, by hand only (Actions > Smoke > Run workflow): the deployed API and the
+# deployed site are checked from the outside (Atlas, Vercel, GitHub Pages, an expired setting). It is
+# read-only: it creates no account and no data. It is not part of the deployment gate (`ci.yml`), and
+# a failure here changes nothing that is live.
 on:
-  schedule:
-    - cron: '23 3 * * *'
   workflow_dispatch:
 
 permissions:

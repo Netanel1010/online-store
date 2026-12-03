@@ -24,7 +24,7 @@ e2e/            Playwright specs; e2e/support has a stub API that runs the real 
 public/data/    products.json, the one source of the catalog (seed + SEO pages)
 scripts/        build helpers (SPA fallback, static pages) and the production check (check-api.mjs)
 docs/           this documentation
-.github/        ci.yml (checks + deploy), security.yml, dependabot.yml, the pull request template
+.github/        ci.yml (checks + deploy), security.yml, the pull request template
 render.yaml     the Render Blueprint of the API
 ```
 

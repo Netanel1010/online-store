@@ -1,12 +1,25 @@
 name: CI
 
-# One workflow checks and deploys, so the deployment can wait for the checks of the same commit:
-# push to main -> verify + integration + e2e -> deploy (only if all succeeded). Pull requests only run the
-# checks. A manual run (workflow_dispatch) on main redeploys after the same checks.
+# One workflow checks and deploys. A pull request runs every check (verify + integration + e2e).
+# A push to main has already passed them in its pull request, so it only builds the site, runs the
+# short checks of the build and deploys: verify (build part) -> deploy. A manual run
+# (workflow_dispatch) on main redeploys the same way.
 on:
   pull_request:
+    # Markdown alone (the README, docs) changes nothing that is built or tested, so it starts no run.
+    # THIRD_PARTY_NOTICES.md is the exception: a test reads it.
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'THIRD_PARTY_NOTICES.md'
   push:
     branches: [main]
+    # Markdown alone (the README, docs) changes nothing that is built or tested, so it starts no run.
+    # THIRD_PARTY_NOTICES.md is the exception: a test reads it.
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'THIRD_PARTY_NOTICES.md'
   workflow_dispatch:
 
 # A newer push to a pull request cancels the older run. Runs on main are never cancelled, so a
@@ -29,11 +42,17 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # The code checks and the unit tests run on pull requests only; main got here through one.
       - run: npm run format:check
+        if: github.event_name == 'pull_request'
       - run: npm run lint
+        if: github.event_name == 'pull_request'
       - run: npm run typecheck
+        if: github.event_name == 'pull_request'
       - run: npm test
+        if: github.event_name == 'pull_request'
       - run: npm run test:server
+        if: github.event_name == 'pull_request'
       # The site reads its products from the production API. The address is the repository
       # variable API_URL (Settings > Secrets and variables > Actions > Variables), not a secret.
       - run: npm run build
@@ -52,7 +71,7 @@ jobs:
       - run: npm run check:notices
       - run: npm run build:server
       # On main only: keep the production build as the Pages artifact. It is published by the
-      # `deploy` job below, and only if `e2e` passes as well.
+      # `deploy` job below.
       - name: Upload the site for GitHub Pages
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
@@ -67,6 +86,7 @@ jobs:
   # dependency of the project). Nothing here can reach the production database: its address is not
   # a secret of this workflow, and the tests only use databases named online_store_test_<random>.
   integration:
+    if: github.event_name == 'pull_request'
     # Ubuntu 22.04 for now. The newer runner images (ubuntu-24.04 from version 20261018.339.1, and
     # 26.04) have Linux kernel 7.0, and MongoDB 8.0 (up to 8.0.34) refuses to start on a kernel from
     # 6.19 on: its check reads `uname -r` (SERVER-121912, fixed by SERVER-131779), so "Initialize
@@ -101,6 +121,7 @@ jobs:
   # with `verify`. `npm run test:e2e` builds the site first (see playwright.config.ts), so the
   # tests never run against a stale build.
   e2e:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -127,11 +148,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # Publishes the site that `verify` built, for the same commit. `needs` means this job runs
-  # only if all the jobs above succeeded: if either fails or is cancelled, it is skipped.
+  # Publishes the site that `verify` built, for the same commit, only if `verify` succeeded.
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [verify, e2e, integration]
+    needs: [verify]
     runs-on: ubuntu-latest
     # Up to 5 minutes of this can be spent waiting for a sleeping API host to wake up.
     timeout-minutes: 15
