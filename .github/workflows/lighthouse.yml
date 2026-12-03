@@ -9,10 +9,15 @@ name: Lighthouse
 # Like `security.yml` this is not part of the deployment gate: a red result is something to look at,
 # not a reason to stop a deploy. The weight of the first page is a budget in `verify` instead
 # (`npm run check:bundle`), because a size, unlike a timing on a shared runner, does not vary.
+# Pull requests only (and by hand): main got here through one.
 on:
   pull_request:
-  push:
-    branches: [main]
+    # Markdown alone (the README, docs) changes nothing that is built or tested, so it starts no run.
+    # THIRD_PARTY_NOTICES.md is the exception: a test reads it.
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'THIRD_PARTY_NOTICES.md'
   workflow_dispatch:
 
 permissions:

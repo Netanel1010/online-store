@@ -206,7 +206,7 @@ and allows no other site):
 SITE_URL=https://netanel1010.github.io/online-store/ API_URL=https://online-store-api-9hz8.onrender.com npm run check:site
 ```
 
-Both run every night in `smoke.yml` ([runbook](runbook.md#the-nightly-smoke-test)).
+Both run in `smoke.yml`, by hand ([runbook](runbook.md#the-smoke-test)).
 
 `WAIT_SECONDS` (default 300) is how long it waits for a sleeping host to wake up and reach its database.
 

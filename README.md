@@ -72,7 +72,7 @@ Open the [live demo](https://netanel1010.github.io/online-store/) and:
 | **Idempotent orders**  | Every attempt carries an `Idempotency-Key` backed by a unique index, so a retry can never place two orders: a repeated request returns the same order. | [0005](docs/adr/0005-orders-priced-and-deduplicated-by-the-api.md)                                         |
 | **Local-first cart**   | It is instant and works offline, and a small engine mirrors it to the account. Signing in merges the carts, and the server uses compare-and-swap.      | [0007](docs/adr/0007-local-first-cart-mirrored-to-the-account.md)                                          |
 | **Real API in tests**  | The browser tests talk to a stub that runs the actual API code over in-memory data, not to a hand-written mock.                                        | [0012](docs/adr/0012-tests-run-the-real-api-code.md)                                                       |
-| **Deployment gates**   | GitHub Pages is published only after `verify`, `integration` and `e2e` pass, and the production API is checked first. Vercel builds on its own.                                      | [0011](docs/adr/0011-one-workflow-gates-both-deployments.md)                                               |
+| **Deployment gates**   | Every check runs on the pull request. After a merge, GitHub Pages is rebuilt and published once the production API passes its check. Vercel builds on its own.                                      | [0011](docs/adr/0011-one-workflow-gates-both-deployments.md)                                               |
 | **Security**           | scrypt passwords checked against a common-password list, opaque revocable sessions, an exact CORS allow-list, a Content-Security-Policy, security headers and rate limits.                      | [0003](docs/adr/0003-opaque-sessions-and-scrypt.md) · [0010](docs/adr/0010-in-house-limits-and-headers.md) · [0013](docs/adr/0013-csp-in-a-tag-and-favorites-for-each-person.md) |
 
 ## Project evolution
@@ -243,14 +243,15 @@ More: [`docs/testing.md`](docs/testing.md) · [`docs/accessibility.md`](docs/acc
 
 ```mermaid
 flowchart LR
-    T["Pull request<br/>or push to main"] --> C["ci.yml<br/>verify · integration · e2e"]
-    C -->|"all passed, on main"| D["deploy:<br/>check-api, then publish"]
+    T["Pull request"] --> C["ci.yml<br/>verify · integration · e2e"]
+    P["Push to main"] --> B["ci.yml<br/>build and its checks"]
+    B --> D["deploy:<br/>check-api, then publish"]
     D --> GP["GitHub Pages"]
     M["Push to main"] -.->|"builds on its own"| V["Vercel:<br/>second site and API"]
 ```
 
-- **`verify`** runs formatting, linting, TypeScript, the site and API tests, the production build and the weight budget. **`integration`** runs the MongoDB tests against a database that exists only for the job, and **`e2e`** runs Playwright against the production build.
-- **`deploy`** runs on `main` only, after all three have passed: it checks the production API with [`scripts/check-api.mjs`](scripts/check-api.mjs) and then publishes the site to GitHub Pages.
+- **On a pull request**, **`verify`** runs formatting, linting, TypeScript, the site and API tests, the production build and the weight budget. **`integration`** runs the MongoDB tests against a database that exists only for the job, and **`e2e`** runs Playwright against the production build. A pull request that changes only Markdown files starts no checks.
+- **On `main`**, the checks are not run again: `verify` only builds the site and checks the build, and **`deploy`** checks the production API with [`scripts/check-api.mjs`](scripts/check-api.mjs) and then publishes the site to GitHub Pages.
 - **Vercel** builds the API and the second site by itself from `main` ([`vercel.json`](vercel.json)). It does not wait for the checks of the repository, so merge a pull request only after its checks have passed. Preview deployments are not given the database connection string.
 
 <details>
@@ -258,7 +259,7 @@ flowchart LR
 
 <br>
 
-Three more workflows run on their own and never block a deployment: `security.yml` (dependency audit and CodeQL), `lighthouse.yml` (accessibility, SEO and layout-shift budgets) and `smoke.yml` (a read-only check of the deployed API and site every night).
+Three more workflows never block a deployment: `security.yml` (dependency audit and CodeQL) and `lighthouse.yml` (accessibility, SEO and layout-shift budgets) run on pull requests, and `smoke.yml` (a read-only check of the deployed API and site) runs only by hand. Nothing runs on a schedule, and there is no Dependabot.
 
 Because GitHub Pages cannot rewrite unknown routes, the build generates a `404.html` fallback so that deep links such as `/online-store/cart` or `/online-store/orders/DEMO-7K2M9QX4` work after deployment.
 
@@ -346,7 +347,7 @@ e2e/          Playwright specs and support code, including a stub API
 public/       Static assets and the product data that the seed copies to MongoDB
 scripts/      Build helpers and the production checks (check-api, check-site, bundle budget)
 docs/         Architecture, decision records, OpenAPI, runbook, testing, deployment
-.github/      Workflows, Dependabot, the pull request template
+.github/      Workflows and the pull request template
 api/          The entry of the API on Vercel
 vercel.json   Build settings of the API and the second site on Vercel
 ```

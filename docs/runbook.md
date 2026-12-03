@@ -103,14 +103,12 @@ Work from the outside in and stop at the first thing that is wrong:
 
 The same table, by symptom, is [Troubleshooting](deployment.md#troubleshooting).
 
-## The nightly smoke test
+## The smoke test
 
-`smoke.yml` runs every night (03:23 UTC) and on demand (_Actions → Smoke → Run workflow_). It runs the
+`smoke.yml` runs only by hand (_Actions → Smoke → Run workflow_). It runs the
 two checks above against production, **read-only**: `check-api.mjs` with `STRICT_HARDENING=1`, then
 `check-site.mjs` (given the same `API_URL`, the API the site was built for). It is skipped while the
-repository variable `API_URL` is not set. A failed run
-sends GitHub's usual failure notice to the people who watch the repository; it changes nothing that is
-live.
+repository variable `API_URL` is not set. A failed run changes nothing that is live.
 
 | It fails at…                                       | Most likely, and what to do                                                                                                                                   |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -119,12 +117,11 @@ live.
 | `sitemap.xml` or the home page of the site         | The Pages deployment is broken or was never made: look at the last `deploy` run                                                                               |
 | `Cannot find package …`                            | The install step of the workflow was removed, or a script imports a package that is not a production dependency                                               |
 
-Run it by hand after a deploy if you do not want to wait for the night. GitHub turns scheduled
-workflows off after 60 days without activity in the repository; running it by hand turns it on again.
+Run it by hand after a deploy, or when the site looks broken.
 
 ## Lighthouse
 
-`lighthouse.yml` (pull requests and `main`) checks the accessibility, best practice, SEO and layout
+`lighthouse.yml` (pull requests, and by hand) checks the accessibility, best practice, SEO and layout
 shift of three pages against the budgets in `lighthouserc.json`, on a local build with a stub API. It
 is not a deploy gate. When it fails, the job keeps the reports for 7 days (the `lighthouse-reports`
 artifact: open the HTML files). To change a budget, edit `lighthouserc.json` in the same pull request
@@ -195,10 +192,9 @@ protection is the second line.
 
 ## Dependency and security alerts
 
-- **Dependabot** opens one grouped pull request a week for npm (majors on their own) and one for the
-  Actions. Merge them like any change: the checks decide.
-- **`security.yml`** runs `npm audit --omit=dev --audit-level=high` and CodeQL on pull requests, on
-  `main` and weekly. It is **not a deploy gate**: a red result is a to-do, not an outage. Fix the
+- There is **no Dependabot** and no scheduled run: dependencies change only when you update them.
+- **`security.yml`** runs `npm audit --omit=dev --audit-level=high` and CodeQL on pull requests and
+  by hand. It is **not a deploy gate**: a red result is a to-do, not an outage. Fix the
   advisory, or dismiss a false alert with the reason (CodeQL may report a missing rate limit on a route
   that the in-house limiter covers, [ADR 0010](adr/0010-in-house-limits-and-headers.md)).
 

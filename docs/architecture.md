@@ -219,7 +219,7 @@ emailed.
 | Slow or stuck requests       | 25 s answer timeout (`503 request_timeout`); keep-alive 65 s, headers 66 s, request 120 s                                                                                         | `middleware/requestTimeout.ts`, `lib/serverTimeouts.ts`      |
 | Input                        | Zod on every body and query; errors name the field, never the value; bodies capped at 100 kB                                                                                      | `*/schemas.ts`, `products/listQuery.ts`                      |
 | Secrets                      | `MONGODB_URI` only in the Render dashboard; logs scrub credentials, tokens, passwords; a repository test looks for credential-shaped text                                         | `lib/logger.ts`, `scripts/secretShapes.mjs`                  |
-| Dependencies and code        | `npm audit` of shipped packages and CodeQL (weekly and on every PR), Dependabot, every Action pinned to a commit                                                                  | `.github/workflows/security.yml`, `.github/dependabot.yml`   |
+| Dependencies and code        | `npm audit` of shipped packages and CodeQL (on every PR), every Action pinned to a commit                                                                                         | `.github/workflows/security.yml`                             |
 | Production regressions       | `scripts/check-api.mjs` checks the deployed API (health, products, CORS, headers) before the site is published                                                                    | `scripts/`, `ci.yml`                                         |
 
 The rate limits are in the memory of one process: they restart with it, and a scaled-out API would

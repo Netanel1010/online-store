@@ -2,14 +2,16 @@ name: Security
 
 # Two checks that are not part of the deployment gate, so a newly published advisory can never stop a
 # deploy: the packages the site and the API ship are checked against known vulnerabilities, and the
-# code is analysed by CodeQL. Both run when the dependencies or the workflows change, on every push
-# to main, and once a week, which is what finds a problem that appears while nothing changes.
+# code is analysed by CodeQL. Both run on pull requests and by hand (Actions > Security > Run
+# workflow). There is no schedule: a problem that appears while nothing changes is not looked for.
 on:
-  push:
-    branches: [main]
   pull_request:
-  schedule:
-    - cron: '17 5 * * 1'
+    # Markdown alone (the README, docs) changes nothing that is built or tested, so it starts no run.
+    # THIRD_PARTY_NOTICES.md is the exception: a test reads it.
+    paths:
+      - '**'
+      - '!**/*.md'
+      - 'THIRD_PARTY_NOTICES.md'
   workflow_dispatch:
 
 permissions:

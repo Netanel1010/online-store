@@ -351,13 +351,13 @@ management and the mobile menu dialog.
 
 Checks that are not tests of behaviour, each with one job:
 
-| Check                       | Command and place                                                                  | What it guards                                                                                                                                                     | Can it fail a pull request? |
-| --------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
-| Weight of the first page    | `npm run check:bundle`, in `verify` after the build                                | the JavaScript (160 KiB) and CSS (16 KiB) that `index.html` loads up front, after gzip; today 133 KiB and 7.7 KiB. `scripts/bundleBudget.mjs`                      | yes, and it blocks a deploy |
-| Policy of every page        | `npm run check:csp`, in `verify` after the build                                   | every HTML file of `dist/`, `404.html` included, has exactly one Content-Security-Policy tag, and it is the policy of this build (`scripts/csp.ts`)                | yes                         |
-| Notice of the password list | `npm run check:notices`, in `verify` after the build                               | the chunk of the build that has the list of common passwords also has its credit and licence (CC BY-SA 3.0, [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)) | yes                         |
-| Lighthouse                  | `lighthouse.yml`, budgets in `lighthouserc.json`                                   | accessibility at least 0.95, best practices and SEO at least 0.9, layout shift at most 0.25 (errors); performance at least 0.6 (warning)                           | yes, but not a deploy gate  |
-| Production smoke            | `smoke.yml` every night and by hand: `check-api.mjs` (strict) and `check-site.mjs` | the deployed API and the deployed site, from outside: health, products, CORS, headers, catalog drift; home page, a static product page, sitemap, 404               | no (it runs on a schedule)  |
+| Check                       | Command and place                                                  | What it guards                                                                                                                                                     | Can it fail a pull request? |
+| --------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| Weight of the first page    | `npm run check:bundle`, in `verify` after the build                | the JavaScript (160 KiB) and CSS (16 KiB) that `index.html` loads up front, after gzip; today 133 KiB and 7.7 KiB. `scripts/bundleBudget.mjs`                      | yes, and it blocks a deploy |
+| Policy of every page        | `npm run check:csp`, in `verify` after the build                   | every HTML file of `dist/`, `404.html` included, has exactly one Content-Security-Policy tag, and it is the policy of this build (`scripts/csp.ts`)                | yes                         |
+| Notice of the password list | `npm run check:notices`, in `verify` after the build               | the chunk of the build that has the list of common passwords also has its credit and licence (CC BY-SA 3.0, [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)) | yes                         |
+| Lighthouse                  | `lighthouse.yml`, budgets in `lighthouserc.json`                   | accessibility at least 0.95, best practices and SEO at least 0.9, layout shift at most 0.25 (errors); performance at least 0.6 (warning)                           | yes, but not a deploy gate  |
+| Production smoke            | `smoke.yml` by hand: `check-api.mjs` (strict) and `check-site.mjs` | the deployed API and the deployed site, from outside: health, products, CORS, headers, catalog drift; home page, a static product page, sitemap, 404               | no (it runs by hand)        |
 
 **Lighthouse** runs three times on each of the home page, the listing and a product page, against the
 production build served like GitHub Pages with the stub API of the browser tests, and judges the
@@ -369,7 +369,7 @@ threshold is 0.1): the page jumps when the products replace the loading skeleton
 
 **The smoke test is read-only**: it creates no account and no data, and checks only public addresses.
 It does not sign in; an authenticated smoke test would need an account kept for the purpose and its
-credentials as a secret, and was not added. See the [runbook](runbook.md#the-nightly-smoke-test) for
+credentials as a secret, and was not added. See the [runbook](runbook.md#the-smoke-test) for
 what a red run means. The accessibility checks, including the manual pass, are in
 [`accessibility.md`](accessibility.md).
 
@@ -403,12 +403,9 @@ Separate from the deployment gate, so that a newly published advisory can never 
 
 - **`.github/workflows/security.yml`** runs `npm audit --omit=dev --audit-level=high` (only the
   packages that are shipped; a high or critical advisory fails the job) and CodeQL (JavaScript and
-  TypeScript) on pull requests, on pushes to `main` and once a week, which is what finds a problem that
-  appears while nothing changes.
-- **`.github/dependabot.yml`** opens one pull request a week for the npm packages (minor and patch
-  updates grouped, a major update on its own) and one for the GitHub Actions.
+  TypeScript) on pull requests and by hand. Nothing runs on a schedule, and there is no Dependabot.
 - **Actions are pinned to a commit** (`uses: owner/action@<sha> # v4.4.0`), so a moved or hijacked tag
-  cannot change what runs; Dependabot moves the pin and the comment together.
+  cannot change what runs; to update one, change the commit and the version in the comment together.
 - **`.nvmrc`** is the one place for the Node version: `nvm use` and every job of CI read it.
 - **No credential-shaped text in the repository** (`scripts/secretShapes.test.mjs`, part of
   `npm test`): a MongoDB Atlas connection string with a password, cloud and token keys and private
