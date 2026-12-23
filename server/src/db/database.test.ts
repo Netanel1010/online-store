@@ -115,12 +115,12 @@ describe('ping', () => {
     expect(fake.command).not.toHaveBeenCalled()
   })
 
-  it('is true when the server answers, with a short timeout', async () => {
+  it('is true when the server answers, with a time limit', async () => {
     const database = createDatabase(CONFIG)
     await database.connect()
 
     expect(await database.ping()).toBe(true)
-    expect(fake.command).toHaveBeenCalledWith({ ping: 1 }, { timeoutMS: 2000 })
+    expect(fake.command).toHaveBeenCalledWith({ ping: 1 }, { signal: expect.any(AbortSignal) })
   })
 
   it('is false, and does not throw, when the server does not answer', async () => {
