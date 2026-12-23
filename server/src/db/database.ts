@@ -64,7 +64,8 @@ export function createDatabase(config: MongoConfig): Database {
     async ping() {
       if (!connected) return false
       try {
-        await database.command({ ping: 1 }, { timeoutMS: PING_TIMEOUT_MS })
+        // A `signal`, because the driver ignores its own `timeoutMS` option since 7.8.0.
+        await database.command({ ping: 1 }, { signal: AbortSignal.timeout(PING_TIMEOUT_MS) })
         return true
       } catch {
         return false
