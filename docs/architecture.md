@@ -1,29 +1,29 @@
 # Architecture
 
 How the Online Store is built and why it is shaped this way. It describes the system as it is
-after M10. Each part has a document of its own with the details; this one shows how they fit
+after M10 and the move of the API to Vercel. Each part has a document of its own with the details; this one shows how they fit
 together and links to them. The decisions behind the shape are recorded in [`adr/`](adr/README.md).
 
 ## The system at a glance
 
 ```text
-                        HTTPS, JSON, Authorization: Bearer <session token>
+                 HTTPS, JSON, Authorization: Bearer <session token>
 Browser ───────────────────────────────────────────────────────────────┐
   │ loads the files                                                     ▼
-  ▼                                                          Render (free web service)
-GitHub Pages                                                  Express 5 API, server/
-React single-page app, dist/                                            │ MongoDB driver
-(static files, /online-store/)                                          ▼
+  ▼                                                          Vercel (one function)
+GitHub Pages (/online-store/) or Vercel (/)                   Express 5 API, server/
+React single-page app, dist/ (static files)                             │ MongoDB driver
+                                                                        ▼
                                                               MongoDB Atlas, database online-store
                                                               products · users · sessions · carts · orders
 ```
 
-| Part     | Technology                                            | Where in the repository                                           | Deployed to                                        |
-| -------- | ----------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------- |
-| Site     | React 19, TypeScript, Vite, Tailwind CSS, Zustand     | `src/`, `public/`, `index.html`                                   | GitHub Pages                                       |
-| API      | Node.js, Express 5, TypeScript, Zod, `mongodb` driver | `server/` (an npm workspace)                                      | Render, from `render.yaml`                         |
-| Database | MongoDB                                               | no code of its own; indexes are created by the API when it starts | MongoDB Atlas                                      |
-| Delivery | GitHub Actions                                        | `.github/workflows/`                                              | runs `verify`, `integration`, `e2e`, then `deploy` |
+| Part     | Technology                                            | Where in the repository                                                                  | Deployed to                                           |
+| -------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Site     | React 19, TypeScript, Vite, Tailwind CSS, Zustand     | `src/`, `public/`, `index.html`                                                          | GitHub Pages (primary) and Vercel                     |
+| API      | Node.js, Express 5, TypeScript, Zod, `mongodb` driver | `server/` (an npm workspace), `api/index.js`                                             | Vercel, from `vercel.json`                            |
+| Database | MongoDB                                               | no code of its own; [how its indexes are created](deployment.md#indexes-of-the-database) | MongoDB Atlas                                         |
+| Delivery | GitHub Actions                                        | `.github/workflows/`                                                                     | checks each pull request, then publishes GitHub Pages |
 
 The site and the API are two programs that share one repository and one installation (`npm install`
 at the root also installs `server/`). They share **code** too: the API imports the Zod schema of
@@ -57,7 +57,7 @@ behind `RequireAuth`, which is only the experience: the API decides ([Security](
 **Talking to the API.** `VITE_API_URL` is read when the site is **built** (`src/lib/api.ts`); CI
 takes it from the repository variable `API_URL`. Requests go through `fetchWithRetry`: 30 seconds
 per attempt and up to three attempts, repeating only on a connection failure, a timeout or a 502,
-503 or 504, which is what a sleeping free host looks like. Only requests that are safe to repeat use
+503 or 504, which is what an API that is not ready yet looks like. Only requests that are safe to repeat use
 it: reads, the cart's `PUT` and `DELETE`, and an order, which carries an `Idempotency-Key`. A
 listing that is still loading after four seconds explains that the server may be waking up
 (`SlowLoadNotice`). Every product the API sends is validated with the same Zod schema the API stores
@@ -214,19 +214,19 @@ emailed.
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | Who may call from a browser  | CORS allow-list (`CORS_ORIGINS`, required in production); methods `GET, HEAD, POST, PUT, DELETE`; no credentials mode                                                             | `app.ts`, `config.ts`                                        |
 | Guessing and hashing in bulk | per-address limits (sign-in 30 / 15 min, registration 10 / hour, order 20 / hour, cart change 300 / 15 min), 5 failed sign-ins per email, at most 2 hashes at once with 8 waiting | `middleware/rateLimit.ts`, `auth/`, `lib/concurrencyGate.ts` |
-| Which address is counted     | `TRUST_PROXY_HOPS` (2 in production), read from the right of `X-Forwarded-For`                                                                                                    | `config.ts`, `lib/clientKey.ts`                              |
+| Which address is counted     | `TRUST_PROXY_HOPS` (1 on Vercel), read from the right of `X-Forwarded-For`                                                                                                        | `config.ts`, `lib/clientKey.ts`                              |
 | Response headers (API)       | `nosniff`, `Referrer-Policy: no-referrer`, a CSP that allows nothing, `X-Frame-Options: DENY`, HSTS only over HTTPS                                                               | `middleware/securityHeaders.ts`                              |
 | Slow or stuck requests       | 25 s answer timeout (`503 request_timeout`); keep-alive 65 s, headers 66 s, request 120 s                                                                                         | `middleware/requestTimeout.ts`, `lib/serverTimeouts.ts`      |
 | Input                        | Zod on every body and query; errors name the field, never the value; bodies capped at 100 kB                                                                                      | `*/schemas.ts`, `products/listQuery.ts`                      |
-| Secrets                      | `MONGODB_URI` only in the Render dashboard; logs scrub credentials, tokens, passwords; a repository test looks for credential-shaped text                                         | `lib/logger.ts`, `scripts/secretShapes.mjs`                  |
+| Secrets                      | `MONGODB_URI` and the password of the chat only in the Vercel project; logs scrub credentials, tokens, passwords; a repository test looks for credential-shaped text              | `lib/logger.ts`, `scripts/secretShapes.mjs`                  |
 | Dependencies and code        | `npm audit` of shipped packages and CodeQL (on every PR), every Action pinned to a commit                                                                                         | `.github/workflows/security.yml`                             |
 | Production regressions       | `scripts/check-api.mjs` checks the deployed API (health, products, CORS, headers) before the site is published                                                                    | `scripts/`, `ci.yml`                                         |
 
-The rate limits are in the memory of one process: they restart with it, and a scaled-out API would
-count per instance ([ADR 0010](adr/0010-in-house-limits-and-headers.md)). The site on GitHub Pages
+The rate limits are in the memory of one instance of the function: they restart with it, and each
+instance counts on its own ([ADR 0010](adr/0010-in-house-limits-and-headers.md)). The site on GitHub Pages
 cannot send response headers, so its Content-Security-Policy is a `<meta>` tag in every page (written by
-the build, checked in CI by `npm run check:csp`), and Netlify sends the same policy and the other headers
-from `netlify.toml`; what a tag cannot do is in
+the build, checked in CI by `npm run check:csp`), and Vercel sends its own policy and the other headers
+from `vercel.json`; what a tag cannot do is in
 [deployment](deployment.md#security-headers-and-what-github-pages-cannot-do) and
 [ADR 0013](adr/0013-csp-in-a-tag-and-favorites-for-each-person.md). The details of each measure of the
 API, and the milestone that added it, are in [`server/README.md`](../server/README.md) and the
@@ -237,27 +237,29 @@ API, and the milestone that added it, are in [`server/README.md`](../server/READ
 The API writes one JSON object per line (`lib/logger.ts`, no library): one `request` line for each
 request (method, path without the query, status, duration, client address; successful health checks
 are left out) and an `error` line with the stack for a 500. Every answer carries `X-Request-Id`, and a 5xx body carries the same id as
-`requestId`, which is how a visitor's report is found in the Render logs
+`requestId`, which is how a visitor's report is found in the Vercel logs
 ([runbook](runbook.md#find-what-happened-to-a-request)). There are no metrics and no alerting.
 
 ## Delivery
 
 ```text
-pull request ──► verify · integration · e2e                                (checks only)
-push to main ──► verify · integration · e2e ──all pass──► deploy ──► GitHub Pages
-                                                  └──────────────► Render (autoDeployTrigger: checksPass)
+pull request ──► verify · integration · e2e                    (every check)
+push to main ──► verify (build only) ──► deploy ──► GitHub Pages
+            └──► Vercel builds on its own ────────► the API and the second site
 ```
 
 - **`verify`:** formatting, lint, typecheck, site and API unit tests, the site build (with
-  `VITE_API_URL`), the weight budget of the first page and the API build.
+  `VITE_API_URL`), the weight budget of the first page and the API build. On `main` it only builds the site
+  and checks the build, because the pull request passed the rest.
 - **`integration`:** the MongoDB tests against a throwaway MongoDB 8 service container.
 - **`e2e`:** Playwright against the production build and a stub API.
 - **`deploy`:** `scripts/check-api.mjs` against the production API, then publish to Pages. The check
   is skipped while the repository variable `API_URL` is not set; the site is published either way.
 - Three more workflows run on their own and are **not** gates: `security.yml` (audit and CodeQL),
   `lighthouse.yml` (budgets for accessibility, SEO and layout shift) and `smoke.yml` (a read-only check
-  of the deployed API and site every night).
-- The site and the API are deployed independently, so the order matters when a change adds API
+  of the deployed API and site, by hand).
+- **Vercel does not wait for the checks**, so a pull request is merged only after they have passed.
+- The site on GitHub Pages and the API are deployed independently, so the order matters when a change adds API
   behaviour the site starts to use ([deployment](deployment.md#how-a-change-reaches-production)).
 
 [ADR 0011](adr/0011-one-workflow-gates-both-deployments.md) explains the gate;
@@ -274,7 +276,7 @@ the **real API code** over in-memory data instead of a hand-written mock
 ## Where the limits are
 
 Read-only catalog, no roles, no password reset or account page, favorites kept in the browser for each person (not in the account), a simulated payment only,
-stock or shipping, rate limits per process, a free API host that sleeps. The complete list, with the
+stock or shipping, rate limits per instance of the API. The complete list, with the
 reason for each, is in the README's [Scope & Limitations](../README.md#-scope--limitations) and in
 the "Not handled" parts of [state persistence](state-persistence.md#not-handled-yet) and
 [M9](m9-server-cart-and-orders.md#known-limits).
