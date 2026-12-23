@@ -552,6 +552,7 @@ to change them; `.env` is git-ignored.
 | `MONGODB_URI`  | not set                                          | MongoDB connection string (`mongodb://` or `mongodb+srv://`). It holds the password. **Required in production.** Not set: the API runs without a database. |
 | `MONGODB_DB_NAME` | `online-store`                                | Database to use: 1 to 38 letters, digits, `_` or `-`. Use a different one per environment.               |
 | `MONGODB_CONNECT_TIMEOUT_MS` | `5000`                             | How long to look for a reachable MongoDB at startup before giving up (100 to 60000).                     |
+| `CHAT_URL`, `CHAT_PASSWORD` | not set                             | The chat address of the assistant in n8n (`https://`) and the password of its Basic Auth (user `store`, 20 characters or more). Without both, or with a wrong value, the chat is off and the API says why in its log |
 
 ## Production
 

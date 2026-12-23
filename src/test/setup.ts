@@ -17,6 +17,7 @@ if (!HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = function showModal() {
     this.setAttribute('open', '')
   }
+  HTMLDialogElement.prototype.show = HTMLDialogElement.prototype.showModal
   HTMLDialogElement.prototype.close = function close() {
     if (!this.hasAttribute('open')) return
     this.removeAttribute('open')

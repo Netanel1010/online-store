@@ -22,6 +22,8 @@ import { trackRequestFailures } from './requestFailures'
  * simulated payment answers the same way (`/api/orders/<number>/payment/...`): 409 for an attempt
  * the provider already decided or an order that cannot be paid, which the page reads again.
  *
+ * The chat shows 503 (`/api/chat`) as a message of its own: the assistant is not available.
+ *
  * A request the page cancels on purpose (see requestFailures.ts) is not a failure either; one that
  * fails for any other reason, or is cut off without the page having cancelled it, still is.
  *
@@ -60,10 +62,14 @@ export const test = base.extend<{ problems: string[] }>({
             pathname,
           ) &&
           [401, 404, 409, 503].includes(response.status())
+        // The assistant being away is an answer the chat shows, not a failure of the page.
+        const awayAssistant =
+          type === 'fetch' && pathname === '/api/chat' && response.status() === 503
         if (
           ((type === 'document' || missingProduct) && response.status() === 404) ||
           refusedAuth ||
-          refusedOrder
+          refusedOrder ||
+          awayAssistant
         ) {
           expectedNotFound.add(response.url())
         } else {

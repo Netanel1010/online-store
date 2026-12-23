@@ -9,13 +9,17 @@ const logger = createJsonLogger()
 
 const config = loadConfig({
   NODE_ENV: 'production',
-  // The only secret. It is entered in the Vercel project settings, never here.
+  // A secret. It is entered in the Vercel project settings, never here.
   MONGODB_URI: process.env.MONGODB_URI,
   MONGODB_DB_NAME: 'online-store',
   // The site on Vercel has the same address as the API, so it does not need to be listed.
   CORS_ORIGINS: 'https://netanel1010.github.io',
   // Vercel replaces X-Forwarded-For with the visitor's address, so there is one proxy to count.
   TRUST_PROXY_HOPS: '1',
+  // The assistant behind the chat. Both are entered in the Vercel project settings; without them the
+  // chat is off and everything else works.
+  CHAT_URL: process.env.CHAT_URL,
+  CHAT_PASSWORD: process.env.CHAT_PASSWORD,
 })
 
 // One database and one app for as long as this instance of the function lives.

@@ -7,6 +7,8 @@ import { ErrorBoundary } from '@/components/shared/ErrorBoundary'
 import { PageLoading } from '@/components/shared/StateMessages'
 import { useRestoreSession } from '@/features/auth/useRestoreSession'
 import { KeepCartSynced } from '@/features/cart/KeepCartSynced'
+import { ChatLauncher } from '@/features/chat/ChatLauncher'
+import { chatEnabled } from '@/features/chat/enabled'
 import { startFavoritesOwner } from '@/features/favorites/favoritesStore'
 import { startCheckoutDraftGuard } from '@/features/orders/checkoutDraft'
 import { ToastProvider } from '@/features/notifications/ToastProvider'
@@ -54,6 +56,7 @@ export function RootLayout() {
         <Footer />
         <ShopStateReconciler />
         <KeepCartSynced />
+        {chatEnabled() && <ChatLauncher />}
       </div>
     </ToastProvider>
   )

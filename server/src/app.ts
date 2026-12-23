@@ -1,5 +1,6 @@
 import cors from 'cors'
 import express from 'express'
+import { createChatService } from './chat/service.ts'
 import type { Config } from './config.ts'
 import type { Database } from './db/database.ts'
 import { silentLogger, type Logger } from './lib/logger.ts'
@@ -16,12 +17,14 @@ import { createApiRouter } from './routes/index.ts'
  * `server.ts` and handed in: the app never opens a connection of its own.
  */
 export function createApp(
-  config: Pick<Config, 'corsOrigins'> & Partial<Pick<Config, 'trustProxyHops'>>,
+  config: Pick<Config, 'corsOrigins'> &
+    Partial<Pick<Config, 'trustProxyHops' | 'chat' | 'chatProblem'>>,
   // server.ts passes the JSON logger; an app built without one (most tests) logs nothing.
   logger: Logger = silentLogger,
   database: Database | null = null,
 ) {
   const app = express()
+  if (config.chatProblem) logger.warn?.('The chat is off', { reason: config.chatProblem })
 
   app.disable('x-powered-by')
   // Behind the host's proxies the visitor's address is in X-Forwarded-For: read it from the right,
@@ -56,7 +59,8 @@ export function createApp(
   )
   app.use(express.json({ limit: '100kb' }))
 
-  app.use('/api', createApiRouter(database))
+  const chat = config.chat ? createChatService({ config: config.chat, logger }) : null
+  app.use('/api', createApiRouter(database, chat))
 
   app.use(notFound)
   app.use(errorHandler(logger))

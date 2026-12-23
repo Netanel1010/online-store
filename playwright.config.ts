@@ -41,7 +41,7 @@ export default defineConfig({
       url: `http://localhost:${port}/online-store/`,
       reuseExistingServer: !isCI,
       timeout: 180_000,
-      env: { E2E_PORT: String(port), VITE_API_URL: `http://localhost:${apiPort}` },
+      env: { E2E_PORT: String(port), VITE_API_URL: `http://localhost:${apiPort}`, VITE_CHAT: 'on' },
     },
     {
       command: 'node e2e/support/api-server.mjs',

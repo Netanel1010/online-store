@@ -1,0 +1,278 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { useAuthStore } from '@/features/auth/authStore'
+import { paths } from '@/app/paths'
+import { makeProduct } from '@/test/fixtures'
+import { renderApp } from '@/test/renderApp'
+import { RouterProbe } from '@/test/RouterProbe'
+import { ChatLauncher } from './ChatLauncher'
+
+const launcher = () => screen.getByRole('button', { name: 'קייסי עוזר AI, פתיחת הצ׳אט' })
+const input = () => screen.getByRole('textbox', { name: 'ההודעה שלך' })
+const log = () => screen.getByRole('log')
+
+const answer = (body: unknown, init?: ResponseInit) => Response.json(body, init)
+
+const CARD = makeProduct({ id: 'A-1', name: 'כרטיס מסך', price: { current: 2804, original: 3000 } })
+
+let catalogDown = false
+afterEach(() => {
+  catalogDown = false
+})
+function catalogAnswer(url: string): Response {
+  if (catalogDown) return answer({}, { status: 500 })
+  const asked = new URL(url).searchParams.get('ids')!.split(',')
+  return answer({
+    items: [CARD].filter((product) => asked.includes(product.id)),
+    page: 1,
+    limit: 100,
+    total: 1,
+    totalPages: 1,
+  })
+}
+
+/** Answers the chat requests in order, and records what was sent. */
+function stubChat(...answers: (() => Response | Promise<Response>)[]) {
+  const sent: { message: string; sessionId: string }[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+    // The cards of the products in an answer ask the catalog.
+    if (String(url).includes('/api/products?')) return catalogAnswer(String(url))
+    sent.push(JSON.parse(String(init?.body)))
+    return answers[sent.length - 1]!()
+  })
+  return sent
+}
+
+async function openChat() {
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter>
+      <ChatLauncher />
+      <RouterProbe />
+    </MemoryRouter>,
+  )
+  await user.click(launcher())
+  await screen.findByRole('dialog', { name: 'קייסי' })
+  return user
+}
+
+describe('the chat', () => {
+  it('says at once that it is an AI that can be wrong, and is ready to type', async () => {
+    await openChat()
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('עוזר ה-AI של N.M.S')
+    expect(screen.getByRole('dialog')).toHaveTextContent('קייסי הוא AI ויכול לטעות')
+    expect(screen.getByRole('link', { name: 'מדיניות פרטיות' })).toHaveAttribute('href', '/privacy')
+    expect(input()).toHaveFocus()
+  })
+
+  it('sends with Enter, shows the product of the answer as a card, and keeps one conversation', async () => {
+    const sent = stubChat(
+      () => answer({ reply: 'הנה https://netanel1010.github.io/online-store/products/A-1' }),
+      () => answer({ reply: '<b>שוב</b>' }),
+    )
+    const user = await openChat()
+
+    await user.type(input(), '  כמה עולה?{Shift>}{Enter}{/Shift}תודה{Enter}')
+
+    // The name and the price are those of the catalog.
+    const card = await screen.findByRole('link', { name: /כרטיס מסך.*2,804/ })
+    expect(card).toHaveAttribute('href', '/products/A-1')
+    expect(input()).toHaveValue('')
+    await user.type(input(), 'ועוד{Enter}')
+    // What the model writes is text, never HTML.
+    expect(await screen.findByText(/<b>שוב<\/b>/)).toBeInTheDocument()
+
+    expect(sent.map((request) => request.message)).toEqual(['כמה עולה?\nתודה', 'ועוד'])
+    expect(sent[0]!.sessionId).toMatch(/^[0-9a-f-]{36}$/)
+    expect(sent[1]!.sessionId).toBe(sent[0]!.sessionId)
+  })
+
+  it('does not send an empty message, or a second one while it waits', async () => {
+    let finish: (response: Response) => void = () => {}
+    const sent = stubChat(() => new Promise<Response>((resolve) => (finish = resolve)))
+    const user = await openChat()
+    await user.type(input(), '   {Enter}')
+    expect(sent).toHaveLength(0)
+
+    await user.type(input(), 'א{Enter}')
+    expect(await screen.findByText('כותב תשובה…')).toBeInTheDocument()
+    await user.type(input(), 'ב{Enter}')
+
+    expect(sent).toHaveLength(1)
+    expect(input()).toHaveValue('ב')
+    await act(async () => finish(answer({ reply: 'תשובה' })))
+    expect(log()).toHaveTextContent('תשובה')
+  })
+
+  it('does not send while an input method is still composing a word', async () => {
+    const sent = stubChat(() => answer({ reply: 'x' }))
+    const user = await openChat()
+    await user.type(input(), 'א')
+    fireEvent.keyDown(input(), { key: 'Enter', isComposing: true })
+    expect(sent).toHaveLength(0)
+  })
+
+  it('says that the store still works when the assistant is away, and can try again', async () => {
+    const sent = stubChat(
+      () => answer({ error: { code: 'chat_unavailable', message: 'x' } }, { status: 503 }),
+      () => Promise.reject(new TypeError('offline')),
+      () => answer({ something: 'else' }),
+      () => answer({ reply: 'חזרתי' }),
+    )
+    const user = await openChat()
+    await user.type(input(), 'שאלה{Enter}')
+
+    for (let count = 1; count <= 3; count += 1) {
+      await screen.findByText('הצ׳אט לא זמין כרגע. החנות עצמה ממשיכה לעבוד כרגיל.')
+      expect(sent).toHaveLength(count)
+      await user.click(screen.getByRole('button', { name: 'לנסות שוב' }))
+    }
+
+    await waitFor(() => expect(log()).toHaveTextContent('חזרתי'))
+    expect(screen.queryByRole('button', { name: 'לנסות שוב' })).not.toBeInTheDocument()
+    expect(screen.getAllByText('שאלה')).toHaveLength(1)
+  })
+
+  it('links to a product that the catalog could not show', async () => {
+    catalogDown = true
+    stubChat(() => answer({ reply: 'https://netanel1010.github.io/online-store/products/A-1' }))
+    const user = await openChat()
+    await user.type(input(), 'שאלה{Enter}')
+
+    expect(await screen.findByRole('link', { name: 'לעמוד המוצר A-1' })).toHaveAttribute(
+      'href',
+      '/products/A-1',
+    )
+  })
+
+  it('marks an answer that came after the window was closed, until it is opened', async () => {
+    let finish: (response: Response) => void = () => {}
+    stubChat(() => new Promise<Response>((resolve) => (finish = resolve)))
+    const user = await openChat()
+    await user.type(input(), 'שאלה{Enter}')
+    await user.keyboard('{Escape}')
+    expect(launcher()).toBeInTheDocument()
+
+    await act(async () => finish(answer({ reply: 'תשובה' })))
+
+    const marked = screen.getByRole('button', { name: /יש תשובה חדשה/ })
+    expect(screen.getByText('התקבלה תשובה בצ׳אט')).toBeInTheDocument()
+    await user.click(marked)
+    expect(log()).toHaveTextContent('תשובה')
+    await user.keyboard('{Escape}')
+    expect(launcher()).toBeInTheDocument()
+  })
+
+  it('says how long to wait after too many messages', async () => {
+    stubChat(() => answer({}, { status: 429, headers: { 'Retry-After': '1500' } }))
+    const user = await openChat()
+    await user.type(input(), 'שאלה{Enter}')
+
+    expect(await screen.findByText(/אפשר להמשיך בעוד 25 דקות/)).toBeInTheDocument()
+  })
+
+  it('closes with Escape, gives the focus back and keeps the conversation', async () => {
+    stubChat(() => answer({ reply: 'תשובה' }))
+    const user = await openChat()
+    await user.type(input(), 'שאלה{Enter}')
+    await waitFor(() => expect(log()).toHaveTextContent('תשובה'))
+
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(launcher()).toHaveFocus()
+    await user.click(launcher())
+    expect(log()).toHaveTextContent('תשובה')
+  })
+
+  it('turns light and dark again with the button, and remembers it for the next visit', async () => {
+    const user = await openChat()
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveAttribute('data-theme', 'dark')
+
+    await user.click(screen.getByRole('button', { name: 'מעבר לחלון בהיר' }))
+    expect(dialog).toHaveAttribute('data-theme', 'light')
+    expect(dialog.querySelector('img')).toHaveAttribute(
+      'src',
+      expect.stringContaining('assistant-light.webp'),
+    )
+
+    cleanup()
+    const again = await openChat()
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-theme', 'light')
+    await again.click(screen.getByRole('button', { name: 'מעבר לחלון כהה' }))
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-theme', 'dark')
+  })
+
+  it('opens dark, and still changes, in a browser that blocks storage', async () => {
+    const blocked = () => {
+      throw new DOMException('blocked', 'SecurityError')
+    }
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+    const user = await openChat()
+
+    await user.click(screen.getByRole('button', { name: 'מעבר לחלון בהיר' }))
+
+    expect(screen.getByRole('dialog')).toHaveAttribute('data-theme', 'light')
+  })
+
+  it('starts over with a new id, and drops an answer that was on its way', async () => {
+    let finish: (response: Response) => void = () => {}
+    const sent = stubChat(
+      () => new Promise<Response>((resolve) => (finish = resolve)),
+      () => answer({ reply: 'חדש' }),
+    )
+    const user = await openChat()
+    await user.type(input(), 'ישן{Enter}')
+    await user.click(await screen.findByRole('button', { name: 'שיחה חדשה' }))
+    await act(async () => finish(answer({ reply: 'מאוחר' })))
+    expect(log()).not.toHaveTextContent(/ישן|מאוחר/)
+
+    await user.type(input(), 'שוב{Enter}')
+
+    await waitFor(() => expect(log()).toHaveTextContent('חדש'))
+    expect(sent[1]!.sessionId).not.toBe(sent[0]!.sessionId)
+  })
+
+  it('is emptied when the account signs out, and not when a guest signs in', async () => {
+    stubChat(() => answer({ reply: 'תשובה' }))
+    const user = await openChat()
+    await user.type(input(), 'שאלה{Enter}')
+    await waitFor(() => expect(log()).toHaveTextContent('תשובה'))
+
+    act(() =>
+      useAuthStore.setState({ user: { id: 'u1', name: 'א', email: 'a@example.com' } as never }),
+    )
+    expect(log()).toHaveTextContent('תשובה')
+    act(() => useAuthStore.setState({ user: null }))
+    expect(log()).not.toHaveTextContent('תשובה')
+  })
+})
+
+describe('the setting of the build', () => {
+  it('leaves the chat, and what is said about it, out of a site that was not built with it', async () => {
+    renderApp(paths.info('privacy'))
+    await screen.findByRole('heading', { level: 1, name: 'מדיניות פרטיות' })
+
+    expect(screen.queryByRole('button', { name: /צ׳אט/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('main')).not.toHaveTextContent('Groq')
+    expect(screen.getByRole('main')).toHaveTextContent('מלבד האחסון המתואר למעלה.')
+  })
+
+  it('puts both on a site that was', async () => {
+    vi.stubEnv('VITE_CHAT', 'on')
+    try {
+      renderApp(paths.info('privacy'))
+      await screen.findByRole('heading', { level: 1, name: 'מדיניות פרטיות' })
+
+      expect(launcher()).toBeInTheDocument()
+      expect(screen.getByRole('main')).toHaveTextContent('Groq')
+      expect(screen.getByRole('main')).toHaveTextContent('מלבד האחסון והצ׳אט המתוארים למעלה.')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+})
