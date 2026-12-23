@@ -16,8 +16,8 @@ A React frontend, an Express API, a real database, and automated checks on every
 </p>
 
 [🚀 **Live demo**](https://netanel1010.github.io/online-store/) ·
-[🌐 Second site (Vercel)](https://online-store-beta-pearl.vercel.app/) ·
-[🔌 API health](https://online-store-beta-pearl.vercel.app/api/health) ·
+[🌐 Second site (Vercel)](https://nms-store.vercel.app/) ·
+[🔌 API health](https://nms-store.vercel.app/api/health) ·
 [📚 Docs](docs/README.md)
 
 <sub>The API runs as a Vercel function. After a pause it may have to start again, so the first products can take a little longer to load.</sub>

@@ -16,16 +16,16 @@ on-call rota or escalation chain. Access to these places is needed:
 | MongoDB Atlas, database `online-store` | the data, the database user, _Network Access_                                                                                       |
 | n8n, on a server of its own            | the assistant behind the chat. The store works without it                                                                           |
 
-| Part           | Address                                                                                                                                                                                                       |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Site (primary) | <https://netanel1010.github.io/online-store/>                                                                                                                                                                 |
-| Site (second)  | <https://online-store-beta-pearl.vercel.app/> (the same site at the root, [deployment](deployment.md#vercel-the-api-and-the-second-site))                                                                     |
-| API            | <https://online-store-beta-pearl.vercel.app/api> ([`/api/health`](https://online-store-beta-pearl.vercel.app/api/health), [`/api/health/ready`](https://online-store-beta-pearl.vercel.app/api/health/ready)) |
+| Part           | Address                                                                                                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Site (primary) | <https://netanel1010.github.io/online-store/>                                                                                                                       |
+| Site (second)  | <https://nms-store.vercel.app/> (the same site at the root, [deployment](deployment.md#vercel-the-api-and-the-second-site))                                         |
+| API            | <https://nms-store.vercel.app/api> ([`/api/health`](https://nms-store.vercel.app/api/health), [`/api/health/ready`](https://nms-store.vercel.app/api/health/ready)) |
 
 ## Is it up?
 
 ```bash
-curl -s https://online-store-beta-pearl.vercel.app/api/health/ready
+curl -s https://nms-store.vercel.app/api/health/ready
 # {"status":"ok","database":"up"}
 ```
 
@@ -48,10 +48,10 @@ curl -s https://online-store-beta-pearl.vercel.app/api/health/ready
    warnings of the deploy job into errors, and shows whether the API has caught up with the site:
 
    ```bash
-   STRICT_HARDENING=1 API_URL=https://online-store-beta-pearl.vercel.app SITE_ORIGIN=https://netanel1010.github.io npm run check:api
+   STRICT_HARDENING=1 API_URL=https://nms-store.vercel.app SITE_ORIGIN=https://netanel1010.github.io npm run check:api
    ```
 
-4. Run `SITE_URL=https://netanel1010.github.io/online-store/ API_URL=https://online-store-beta-pearl.vercel.app npm run check:site`:
+4. Run `SITE_URL=https://netanel1010.github.io/online-store/ API_URL=https://nms-store.vercel.app npm run check:site`:
    the home page mounts the app, a static product page and the sitemap are there, an unknown address
    answers 404, and each page carries the Content-Security-Policy for that API and allows no other site.
 5. Open the site and look at the home page, a product, the cart and (signed in) "my orders".
