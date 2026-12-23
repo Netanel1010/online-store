@@ -13,7 +13,9 @@ import { createRequireAuth } from '../../server/src/auth/middleware.ts'
 import { createAuthRouter, NO_AUTH_RATE_LIMITS } from '../../server/src/auth/routes.ts'
 import { createAuthService } from '../../server/src/auth/service.ts'
 import { createLoginThrottle } from '../../server/src/auth/throttle.ts'
+import { createChatRouter } from '../../server/src/chat/routes.ts'
 import { createConcurrencyGate } from '../../server/src/lib/concurrencyGate.ts'
+import { HttpError } from '../../server/src/lib/httpError.ts'
 import { errorHandler } from '../../server/src/middleware/errorHandler.ts'
 import { notFound } from '../../server/src/middleware/notFound.ts'
 import { createCartRouter, NO_CART_RATE_LIMITS } from '../../server/src/cart/routes.ts'
@@ -78,6 +80,19 @@ app.use(
     createCartService({ carts: createMemoryCartRepository().repository, products: repository }),
     createRequireAuth(auth),
     NO_CART_RATE_LIMITS,
+  ),
+)
+// The assistant is a language model in n8n; here a stand-in answers, so no message leaves the computer.
+app.use(
+  '/api/chat',
+  createChatRouter(
+    {
+      reply: async ({ message }) =>
+        message === 'תקלה'
+          ? Promise.reject(new HttpError(503, 'chat_unavailable', 'Not available'))
+          : `קיבלתי: ${message}\nhttps://netanel1010.github.io/online-store/products/${source[0].id}`,
+    },
+    null,
   ),
 )
 app.use(notFound)

@@ -8,6 +8,8 @@ import { createUserRepository } from '../auth/userRepository.ts'
 import { createCartRepository } from '../cart/repository.ts'
 import { createCartRouter } from '../cart/routes.ts'
 import { createCartService } from '../cart/service.ts'
+import { createChatRouter } from '../chat/routes.ts'
+import type { ChatService } from '../chat/service.ts'
 import type { Database } from '../db/database.ts'
 import { HttpError } from '../lib/httpError.ts'
 import { createOrderRepository } from '../orders/repository.ts'
@@ -29,10 +31,12 @@ const databaseNotConfigured = () => {
 }
 
 /** Everything under /api. New feature routers are mounted here. */
-export function createApiRouter(database: Database | null) {
+export function createApiRouter(database: Database | null, chat: ChatService | null = null) {
   const router = Router()
 
   router.use(createHealthRouter(database))
+  // Needs no database: the assistant reads the catalog through this same API.
+  router.use('/chat', createChatRouter(chat))
 
   const products = database ? createProductRepository(database) : null
   const auth = database

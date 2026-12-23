@@ -1,0 +1,67 @@
+/* The chat window has its own light and dark colours: the rest of the site is light only. */
+.chat-window {
+  --chat-bg: #fff;
+  --chat-text: #0f172a;
+  --chat-muted: #475569;
+  --chat-soft: #f1f5f9;
+  --chat-soft-hover: #e2e9f3;
+  --chat-accent: #1d4ed8;
+  --chat-on-accent: #fff;
+  --chat-chip: #eff6ff;
+  --chat-chip-text: #1e3a8a;
+  --chat-edge: #64748b;
+  --chat-sale: #b91c1c;
+  --chat-figure: 8.375rem;
+  box-shadow:
+    0 26px 60px -14px rgb(15 23 42 / 0.4),
+    0 0 0 1px rgb(15 23 42 / 0.08);
+}
+
+.chat-window[data-theme='dark'] {
+  --chat-bg: #0a0f1e;
+  --chat-text: #e6edf9;
+  --chat-muted: #a9b7d0;
+  --chat-soft: #151d33;
+  --chat-soft-hover: #1d2945;
+  --chat-accent: #22d3ee;
+  --chat-on-accent: #062430;
+  --chat-chip: #151d33;
+  --chat-chip-text: #d7f7ff;
+  --chat-edge: #64748b;
+  --chat-sale: #fca5a5;
+  color-scheme: dark;
+  box-shadow:
+    0 30px 70px -14px rgb(2 6 23 / 0.67),
+    0 0 0 1px rgb(255 255 255 / 0.19);
+}
+
+.chat-window :focus-visible {
+  outline-color: var(--chat-accent);
+}
+
+/* It sits on the upper edge of the window, a little inside it. */
+.chat-figure {
+  position: absolute;
+  inset-inline-start: 0.5rem;
+  top: calc(var(--chat-figure) * -0.6);
+  width: var(--chat-figure);
+  height: var(--chat-figure);
+  touch-action: manipulation;
+  filter: drop-shadow(0 12px 10px rgb(15 23 42 / 0.25));
+}
+
+.chat-header {
+  padding-inline-start: calc(var(--chat-figure) + 1rem);
+}
+
+@media (width < 22.5rem) {
+  .chat-window {
+    --chat-figure: 6.5rem;
+  }
+}
+
+@media (width >= 40rem) {
+  .chat-window {
+    --chat-figure: 10.25rem;
+  }
+}

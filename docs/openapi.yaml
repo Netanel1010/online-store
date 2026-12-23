@@ -44,6 +44,8 @@ tags:
     description: Is the process up, and can it reach its database.
   - name: Products
     description: The catalog. Read-only.
+  - name: Chat
+    description: The AI assistant. Optional.
   - name: Auth
     description: Accounts and sessions.
   - name: Cart
@@ -269,6 +271,58 @@ paths:
                         count: { type: integer, minimum: 1 }
         '503':
           $ref: '#/components/responses/Unavailable'
+
+  /api/chat:
+    post:
+      tags: [Chat]
+      operationId: sendChatMessage
+      security: []
+      summary: Ask the AI assistant
+      description: |
+        Passes one message to the assistant and returns its answer as plain text. Limited to 20 messages
+        per hour per client address (`429 rate_limited`). An answer can take up to 22 seconds. The API
+        works without an assistant: then this answers `503 chat_unavailable`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [message, sessionId]
+              properties:
+                message:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+                  description: Counted without the spaces around it.
+                sessionId:
+                  type: string
+                  format: uuid
+                  description: A random UUID (version 4) that the client makes for one conversation.
+      responses:
+        '200':
+          description: The answer.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            X-Request-Id:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [reply]
+                properties:
+                  reply: { type: string }
+        '400':
+          description: '`invalid_input`.'
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          description: '`chat_unavailable` or `server_busy`.'
+          $ref: '#/components/responses/Error'
 
   /api/auth/register:
     post:

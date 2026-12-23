@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { readChatConfig, type ChatConfig } from './chat/config.ts'
 
 const DEV_CORS_ORIGINS = 'http://localhost:5173,http://localhost:4173'
 
@@ -57,6 +58,10 @@ export interface Config {
   trustProxyHops: number
   /** The database connection, or null when no `MONGODB_URI` is set (development and test only). */
   mongodb: MongoConfig | null
+  /** The assistant behind the chat, or null when it is not set up (the store works without it). */
+  chat: ChatConfig | null
+  /** Why a chat that was set up is off. For the log: it never holds a value. */
+  chatProblem?: string
 }
 
 export interface MongoConfig {
@@ -98,6 +103,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error('Invalid environment configuration:\nMONGODB_URI is required in production')
   }
 
+  const { chat, problem: chatProblem } = readChatConfig(env)
+
   return {
     nodeEnv: NODE_ENV,
     port: PORT,
@@ -111,5 +118,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
             dbName: MONGODB_DB_NAME,
             connectTimeoutMs: MONGODB_CONNECT_TIMEOUT_MS,
           },
+    chat,
+    ...(chatProblem && { chatProblem }),
   }
 }

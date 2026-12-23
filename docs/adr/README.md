@@ -28,6 +28,7 @@ trust if a record and the code ever disagree.
 | [0012](0012-tests-run-the-real-api-code.md)                            | Tests run the real API code over in-memory data; MongoDB is tested separately             |
 | [0013](0013-csp-in-a-tag-and-favorites-for-each-person.md)             | A CSP in every page's tag, headers where a host can send them, favorites for each person, the rules for a new password |
 | [0014](0014-demo-payment-state-machine.md)                             | A simulated payment: stored facts, the database's clock, and only what a majority has |
+| [0015](0015-chat-through-the-api-and-off-by-default.md)              | The chat with the assistant goes through the API, and is off until it is switched on     |
 
 ## Writing a new one
 
