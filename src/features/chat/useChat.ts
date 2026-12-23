@@ -6,6 +6,8 @@ export interface ChatMessage {
   id: number
   from: 'visitor' | 'assistant'
   text: string
+  /** Only on an answer that can be rated. */
+  rate?: { id: string; question: string }
 }
 
 /**
@@ -37,7 +39,12 @@ export function useChat() {
     current.current = null
     setWaiting(false)
     if (outcome.ok) {
-      const reply: ChatMessage = { id: nextId.current++, from: 'assistant', text: outcome.reply }
+      const reply: ChatMessage = {
+        id: nextId.current++,
+        from: 'assistant',
+        text: outcome.reply,
+        ...(outcome.canRate && { rate: { id: crypto.randomUUID(), question: text } }),
+      }
       setMessages((list) => [...list, reply])
     } else setFailure({ ...outcome, text })
   }, [])

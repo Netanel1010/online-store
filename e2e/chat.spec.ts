@@ -30,6 +30,22 @@ test('a visitor asks, follows the link to the product, and the conversation stay
   await page.getByRole('searchbox').first().fill('intel')
 })
 
+test('a visitor rates an answer and says what was wrong with it', async ({ page }) => {
+  await page.goto('')
+  await launcher(page).click()
+  await ask(page, 'כרטיס מסך')
+
+  await chat(page).getByRole('button', { name: 'התשובה לא עזרה' }).click()
+  await expect(chat(page).getByRole('button', { name: 'לא התאים לי' })).toBeInViewport()
+  await expectNoAxeViolations(page)
+  const saved = page.waitForResponse((response) => response.url().endsWith('/api/chat/feedback'))
+  await chat(page).getByRole('button', { name: 'לא התאים לי' }).click()
+
+  expect((await saved).status()).toBe(204)
+  await expect(chat(page)).toContainText('תודה!')
+  await expectNoAxeViolations(page)
+})
+
 test('the store works when the assistant does not', async ({ page }) => {
   await page.goto('')
   await launcher(page).click()

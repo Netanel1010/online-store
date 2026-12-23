@@ -91,7 +91,9 @@ app.use(
         message === 'תקלה'
           ? Promise.reject(new HttpError(503, 'chat_unavailable', 'Not available'))
           : `קיבלתי: ${message}\nhttps://netanel1010.github.io/online-store/products/${source[0].id}`,
+      saveFeedback: async () => {},
     },
+    null,
     null,
   ),
 )

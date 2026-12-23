@@ -20,6 +20,8 @@ const config = loadConfig({
   // chat is off and everything else works.
   CHAT_URL: process.env.CHAT_URL,
   CHAT_PASSWORD: process.env.CHAT_PASSWORD,
+  // Where ratings of its answers are kept. Without it the answers are not rated.
+  CHAT_FEEDBACK_URL: process.env.CHAT_FEEDBACK_URL,
 })
 
 // One database and one app for as long as this instance of the function lives.

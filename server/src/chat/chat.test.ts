@@ -24,16 +24,23 @@ async function startAssistant(answer: express.RequestHandler) {
   const received: { body: unknown; authorization: string | undefined }[] = []
   const app = express()
   app.use(express.json())
-  app.post('/webhook/x/chat', (req, res, next) => {
+  app.post(['/webhook/x/chat', '/webhook/feedback'], (req, res, next) => {
     received.push({ body: req.body, authorization: req.headers.authorization })
     return answer(req, res, next)
   })
   const server = await listen(app)
   open.push(server)
-  return { url: `${server.url}/webhook/x/chat`, received }
+  return {
+    url: `${server.url}/webhook/x/chat`,
+    feedbackUrl: `${server.url}/webhook/feedback`,
+    received,
+  }
 }
 
-async function startApi(url: string, options: { timeoutMs?: number; max?: number } = {}) {
+async function startApi(
+  url: string,
+  options: { timeoutMs?: number; max?: number; feedbackUrl?: string } = {},
+) {
   const lines: string[] = []
   const write = (line: string) => void lines.push(line)
   const logger = createJsonLogger({ write, writeError: write })
@@ -43,24 +50,29 @@ async function startApi(url: string, options: { timeoutMs?: number; max?: number
     '/api/chat',
     createChatRouter(
       createChatService({
-        config: { url, password: PASSWORD },
+        config: {
+          url,
+          password: PASSWORD,
+          ...(options.feedbackUrl && { feedbackUrl: options.feedbackUrl }),
+        },
         logger,
         ...(options.timeoutMs && { timeoutMs: options.timeoutMs }),
         gate: createConcurrencyGate({ maxConcurrent: 1, maxQueued: 0 }),
       }),
+      { max: options.max ?? 100, windowMs: 60_000 },
       { max: options.max ?? 100, windowMs: 60_000 },
     ),
   )
   app.use(errorHandler(logger))
   const server = await listen(app)
   open.push(server)
-  const send = (body: unknown) =>
-    fetch(`${server.url}/api/chat`, {
+  const send = (body: unknown, path = '/api/chat') =>
+    fetch(`${server.url}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
-  return { send, lines }
+  return { send, rate: (body: unknown) => send(body, '/api/chat/feedback'), lines }
 }
 
 const code = async (response: Response) =>
@@ -75,7 +87,7 @@ describe('POST /api/chat', () => {
 
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('no-store')
-    expect(await response.json()).toEqual({ reply: 'שלום!' })
+    expect(await response.json()).toEqual({ reply: 'שלום!', canRate: false })
     expect(n8n.received).toEqual([
       {
         body: { action: 'sendMessage', sessionId: SESSION, chatInput: 'היי' },
@@ -166,6 +178,101 @@ describe('POST /api/chat', () => {
   })
 })
 
+describe('POST /api/chat/feedback', () => {
+  const RATING = {
+    id: SESSION,
+    rating: 'down',
+    reason: 'wrong',
+    question: 'כמה עולה RTX 5070?',
+    answer: '2,804 ש"ח',
+  }
+  const saved: express.RequestHandler = (_req, res) => res.json({ saved: true })
+
+  it('is offered with an answer, and passes the rating on with the password', async () => {
+    const n8n = await startAssistant((req, res) =>
+      res.json(req.path.endsWith('chat') ? { output: 'x' } : { saved: true }),
+    )
+    const { send, rate } = await startApi(n8n.url, { feedbackUrl: n8n.feedbackUrl })
+
+    expect(await (await send(GOOD)).json()).toEqual({ reply: 'x', canRate: true })
+    const response = await rate(RATING)
+
+    expect(response.status).toBe(204)
+    expect(n8n.received[1]).toEqual({
+      body: RATING,
+      authorization: `Basic ${Buffer.from(`store:${PASSWORD}`).toString('base64')}`,
+    })
+  })
+
+  it('keeps no email address or phone number, and leaves prices and models alone', async () => {
+    const n8n = await startAssistant(saved)
+    const { rate } = await startApi(n8n.url, { feedbackUrl: n8n.feedbackUrl })
+
+    await rate({
+      ...RATING,
+      question: 'אני דנה, dana.l@example.co.il, 050-123 4567 או +972 (50) 1234567. יש RTX 5070?',
+      answer: 'כן, ב-2,804 ש"ח. נחזור ל-dana.l@example.co.il',
+    })
+
+    expect(n8n.received[0]!.body).toMatchObject({
+      question: 'אני דנה, [אימייל], [מספר] או [מספר]. יש RTX 5070?',
+      answer: 'כן, ב-2,804 ש"ח. נחזור ל-[אימייל]',
+    })
+  })
+
+  it.each([
+    ['an id that is not random', { ...RATING, id: '1' }],
+    ['another rating', { ...RATING, rating: 'maybe' }],
+    ['another reason', { ...RATING, reason: 'חופשי' }],
+    ['a reason for a good rating', { ...RATING, rating: 'up' }],
+    ['no question', { ...RATING, question: ' ' }],
+    ['an answer that is too long', { ...RATING, answer: 'א'.repeat(8001) }],
+    ['another field', { ...RATING, email: 'a@example.com' }],
+  ])('refuses %s', async (_name, body) => {
+    const n8n = await startAssistant(saved)
+    const { rate } = await startApi(n8n.url, { feedbackUrl: n8n.feedbackUrl })
+
+    const response = await rate(body)
+
+    expect(response.status).toBe(400)
+    expect(n8n.received).toHaveLength(0)
+  })
+
+  it.each<[string, express.RequestHandler, string]>([
+    ['is refused', (_req, res) => res.sendStatus(404), 'refused'],
+    ['is not confirmed', (_req, res) => res.json({}), 'unexpected answer'],
+    ['never ends', () => {}, 'timeout'],
+  ])('says so when the saving %s, without the words in the log', async (_name, answer, reason) => {
+    const n8n = await startAssistant(answer)
+    const { rate, lines } = await startApi(n8n.url, {
+      feedbackUrl: n8n.feedbackUrl,
+      timeoutMs: 300,
+    })
+
+    const response = await rate(RATING)
+
+    expect(response.status).toBe(503)
+    expect(await code(response)).toBe('chat_unavailable')
+    expect(lines.join('\n')).toContain(`"reason":"${reason}"`)
+    expect(lines.join('\n')).not.toContain('5070')
+  })
+
+  it('is not there when there is nowhere to keep ratings', async () => {
+    const n8n = await startAssistant(saved)
+    const { rate } = await startApi(n8n.url)
+    expect((await rate(RATING)).status).toBe(503)
+    expect(n8n.received).toHaveLength(0)
+  })
+
+  it('has a limit of its own', async () => {
+    const n8n = await startAssistant(saved)
+    const { send, rate } = await startApi(n8n.url, { feedbackUrl: n8n.feedbackUrl, max: 1 })
+    expect((await rate(RATING)).status).toBe(204)
+    expect((await rate(RATING)).status).toBe(429)
+    expect((await send(GOOD)).status).not.toBe(429)
+  })
+})
+
 describe('the chat inside the API', () => {
   it('is off without settings, and everything else works', async () => {
     const server = await listen(createApp(loadConfig({})))
@@ -190,7 +297,7 @@ describe('the chat inside the API', () => {
       body: JSON.stringify(GOOD),
     })
 
-    expect(await response.json()).toEqual({ reply: 'שלום' })
+    expect(await response.json()).toEqual({ reply: 'שלום', canRate: false })
   })
 })
 
@@ -224,6 +331,22 @@ describe('readChatConfig', () => {
     expect(problem).toBeTruthy()
     for (const value of Object.values(full)) expect(problem).not.toContain(value)
     expect(() => loadConfig(full)).not.toThrow()
+  })
+
+  it('keeps the chat, without ratings, when only the feedback address is wrong', () => {
+    const env = { CHAT_URL: URL_OK, CHAT_PASSWORD: PASSWORD }
+    const good = 'https://n8n.example.com/webhook/feedback'
+    expect(readChatConfig({ ...env, CHAT_FEEDBACK_URL: good })).toEqual({
+      chat: { url: URL_OK, password: PASSWORD, feedbackUrl: good },
+    })
+
+    const warn = vi.fn()
+    const config = loadConfig({ ...env, CHAT_FEEDBACK_URL: 'http://n8n.example.com/feedback' })
+    createApp(config, { error: () => {}, warn })
+    expect(config.chat).toEqual({ url: URL_OK, password: PASSWORD })
+    expect(warn).toHaveBeenCalledWith('The feedback of the chat is off', {
+      reason: 'CHAT_FEEDBACK_URL must be an https address without a user or password',
+    })
   })
 
   it('says in the log that the chat is off, and why', () => {

@@ -44,6 +44,7 @@ that a preview of a branch can never reach the real database:
 | `MONGODB_URI`               | the Atlas connection string. It holds the password: never commit it                                    |
 | `NODEJS_HELPERS`            | `0`, so that Vercel does not add its own request and response helpers to Express                       |
 | `CHAT_URL`, `CHAT_PASSWORD` | the address of the assistant in n8n and its password. Without both, the chat is off and the rest works |
+| `CHAT_FEEDBACK_URL`         | the webhook of the feedback workflow in n8n. Not set: the answers are not rated                        |
 | `VITE_CHAT`                 | `on` to put the chat on the second site. Not set: that site is built without it                        |
 
 **A changed variable takes effect only in a new deployment:** _Deployments → the latest one → Redeploy_.

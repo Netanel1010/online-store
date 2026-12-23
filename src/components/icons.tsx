@@ -144,6 +144,15 @@ export function MoonIcon(props: SVGProps<SVGSVGElement>) {
   )
 }
 
+/** A thumb up; turned over with `rotate-180` it is a thumb down. */
+export function ThumbIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M7 10.5V20H4.5a1 1 0 0 1-1-1v-7.5a1 1 0 0 1 1-1zM7 10.5l4-7a2.3 2.3 0 0 1 2.3 2.3V9H18.5a2 2 0 0 1 2 2.4l-1.3 7A2 2 0 0 1 17.2 20H7" />
+    </Icon>
+  )
+}
+
 export function TrashIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
