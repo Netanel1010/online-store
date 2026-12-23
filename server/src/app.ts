@@ -24,7 +24,11 @@ export function createApp(
   database: Database | null = null,
 ) {
   const app = express()
-  if (config.chatProblem) logger.warn?.('The chat is off', { reason: config.chatProblem })
+  if (config.chatProblem) {
+    logger.warn?.(config.chat ? 'The feedback of the chat is off' : 'The chat is off', {
+      reason: config.chatProblem,
+    })
+  }
 
   app.disable('x-powered-by')
   // Behind the host's proxies the visitor's address is in X-Forwarded-For: read it from the right,

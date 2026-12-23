@@ -15,6 +15,7 @@ import './chat.css'
 import { AssistantFigure } from './AssistantFigure'
 import { ASSISTANT_NAME } from './assistantName'
 import { ChatProducts } from './ChatProducts'
+import { ChatRating } from './ChatRating'
 import type { ChatFailure } from './chatService'
 import { CHAT_MESSAGE_MAX_LENGTH } from './limits'
 import { readReply } from './replyParts'
@@ -219,6 +220,7 @@ export function ChatPanel({ open, theme, onToggleTheme, onClose, onAnswers }: Ch
             ) : (
               <div key={message.id} data-message className="motion-safe:animate-chat-in">
                 <Reply text={message.text} onFollow={onFollow} />
+                {message.rate && <ChatRating {...message.rate} answer={message.text} />}
               </div>
             ),
           )}

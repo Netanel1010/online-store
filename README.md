@@ -331,6 +331,7 @@ More commands, the map of the repository and common tasks: [`docs/development.md
 | `VITE_BASE_PATH`                 | Site    | The path the site is served from: `/online-store/` unless set, for example `/` on Vercel ([`vercel.json`](vercel.json))          |
 | `VITE_CHAT`                      | Site    | `on` puts the chat with the AI assistant on the site when it is built. CI sets it from the repository variable `CHAT`. Not set: no chat ([ADR 0015](docs/adr/0015-chat-through-the-api-and-off-by-default.md)) |
 | `CHAT_URL`, `CHAT_PASSWORD`      | API     | Where the assistant (n8n) answers, and its password, a secret. Without both, the chat is off and the rest works |
+| `CHAT_FEEDBACK_URL` | API | Where ratings of the answers are kept (n8n, same password). Not set: the answers are not rated |
 | `MONGODB_URI`, `CORS_ORIGINS`, … | API     | Described in [`server/README.md`](server/README.md#configuration). The `MONGODB_URI` secret never goes in a committed file. On Vercel, [`api/index.js`](api/index.js) sets everything else |
 | `NODEJS_HELPERS`                 | Vercel  | Set to `0`, so Vercel does not add its own request and response helpers to Express. It and `MONGODB_URI` are set for Production only |
 

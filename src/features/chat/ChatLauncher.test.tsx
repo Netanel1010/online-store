@@ -135,6 +135,76 @@ describe('the chat', () => {
     expect(screen.getAllByText('שאלה')).toHaveLength(1)
   })
 
+  it('has no thumbs when ratings are not kept', async () => {
+    stubChat(() => answer({ reply: 'תשובה' }))
+    const user = await openChat()
+    await user.type(input(), 'שאלה{Enter}')
+    await waitFor(() => expect(log()).toHaveTextContent('תשובה'))
+    expect(screen.queryByRole('button', { name: 'התשובה עזרה' })).not.toBeInTheDocument()
+  })
+
+  it('sends a thumb with the question and the answer, then the reason, as one rating', async () => {
+    const kept = () => new Response(null, { status: 204 })
+    const sent = stubChat(() => answer({ reply: 'תשובה', canRate: true }), kept, kept, kept)
+    const user = await openChat()
+    await user.type(input(), 'שאלה{Enter}')
+
+    await user.click(await screen.findByRole('button', { name: 'התשובה לא עזרה' }))
+    await user.click(screen.getByRole('button', { name: 'לא נכון' }))
+
+    expect(screen.getByText('תודה!')).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'לא נכון' })).not.toBeInTheDocument()
+    const rating = { rating: 'down', question: 'שאלה', answer: 'תשובה' }
+    expect(sent[1]).toEqual({ ...rating, id: expect.stringMatching(/^[0-9a-f-]{36}$/) })
+    expect(sent[2]).toEqual({ ...sent[1], reason: 'wrong' })
+
+    // A change of mind replaces it, and pressing the same thumb again sends nothing.
+    const up = screen.getByRole('button', { name: 'התשובה עזרה' })
+    await user.click(up)
+    await user.click(up)
+    expect(up).toHaveAttribute('aria-pressed', 'true')
+    expect(sent).toHaveLength(4)
+    expect(sent[3]).toEqual({ ...sent[1], rating: 'up' })
+  })
+
+  it('sends the reason only after the thumb was answered, so the last one is what stays', async () => {
+    let finish: (response: Response) => void = () => {}
+    const kept = () => new Response(null, { status: 204 })
+    const sent = stubChat(
+      () => answer({ reply: 'תשובה', canRate: true }),
+      () => new Promise<Response>((resolve) => (finish = resolve)),
+      kept,
+    )
+    const user = await openChat()
+    await user.type(input(), 'שאלה{Enter}')
+    await user.click(await screen.findByRole('button', { name: 'התשובה לא עזרה' }))
+    await user.click(screen.getByRole('button', { name: 'לא נכון' }))
+    expect(sent).toHaveLength(2)
+
+    await act(async () => finish(kept()))
+
+    await waitFor(() => expect(sent).toHaveLength(3))
+    expect(sent[2]).toMatchObject({ reason: 'wrong' })
+  })
+
+  it('says when a rating was not kept, and lets the visitor press again', async () => {
+    stubChat(
+      () => answer({ reply: 'תשובה', canRate: true }),
+      () => answer({}, { status: 503 }),
+      () => new Response(null, { status: 204 }),
+    )
+    const user = await openChat()
+    await user.type(input(), 'שאלה{Enter}')
+    const up = await screen.findByRole('button', { name: 'התשובה עזרה' })
+
+    await user.click(up)
+    expect(await screen.findByText('הדירוג לא נשמר. אפשר לנסות שוב.')).toBeInTheDocument()
+    expect(up).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(up)
+    expect(await screen.findByText('תודה!')).toBeInTheDocument()
+  })
+
   it('links to a product that the catalog could not show', async () => {
     catalogDown = true
     stubChat(() => answer({ reply: 'https://netanel1010.github.io/online-store/products/A-1' }))

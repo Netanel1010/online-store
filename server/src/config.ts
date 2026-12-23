@@ -60,7 +60,7 @@ export interface Config {
   mongodb: MongoConfig | null
   /** The assistant behind the chat, or null when it is not set up (the store works without it). */
   chat: ChatConfig | null
-  /** Why a chat that was set up is off. For the log: it never holds a value. */
+  /** Why a chat, or its feedback, that was set up is off. For the log: it never holds a value. */
   chatProblem?: string
 }
 

@@ -31,6 +31,10 @@ depend on it: the server can be down, and a free daily quota can run out.
   device cannot draw it at 24 frames a second.
 - The window has a dark and a light version of its own. The browser remembers which one was chosen
   (`online-store:chat-theme`), and nothing else about the chat.
+- **An answer can be rated**, up or down with one of three reasons, when `CHAT_FEEDBACK_URL` is set.
+  The API takes email addresses and phone numbers out and passes the rating to a second workflow in
+  n8n, which keeps it in a table for 90 days. A third workflow, started by hand, asks a model to
+  suggest improvements. It changes nothing: the owner decides.
 - The conversation is kept in the memory of the page: a reload, or an account that signs out, ends it.
 
 ## Consequences
@@ -40,6 +44,9 @@ depend on it: the server can be down, and a free daily quota can run out.
   somebody determined can use up the free quota of the day. That stops the chat and costs nothing.
 - n8n keeps the text of conversations in its execution log, and the contact details a visitor asks to
   leave in a table. The privacy page says so when the chat is on.
+
+- The question and the answer of a rating come from the browser, so they can be invented. They are
+  used only as a hint for the owner.
 
 ## In the code
 
