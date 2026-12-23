@@ -5,12 +5,12 @@ This page is the configuration and the reference; the step-by-step procedures (r
 incidents, rotating the database password) are in the [runbook](runbook.md), and how the parts fit
 together is in the [architecture overview](architecture.md).
 
-| Part     | Where                                                   | Address                                                                                                                       |
-| -------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Site     | GitHub Pages (static React build), the primary site     | <https://netanel1010.github.io/online-store/>                                                                                 |
-| Site (2) | Vercel (the same site, at the root)                     | <https://online-store-beta-pearl.vercel.app/>                                                                                 |
-| API      | Vercel function, at the same address as the second site | <https://online-store-beta-pearl.vercel.app/api> (try [`/api/health`](https://online-store-beta-pearl.vercel.app/api/health)) |
-| Database | MongoDB Atlas, database `online-store`                  | Reached only by the API, with the `MONGODB_URI` secret                                                                        |
+| Part     | Where                                                   | Address                                                                                           |
+| -------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Site     | GitHub Pages (static React build), the primary site     | <https://netanel1010.github.io/online-store/>                                                     |
+| Site (2) | Vercel (the same site, at the root)                     | <https://nms-store.vercel.app/>                                                                   |
+| API      | Vercel function, at the same address as the second site | <https://nms-store.vercel.app/api> (try [`/api/health`](https://nms-store.vercel.app/api/health)) |
+| Database | MongoDB Atlas, database `online-store`                  | Reached only by the API, with the `MONGODB_URI` secret                                            |
 
 ```text
 Browser ── GitHub Pages (React site) ──► Vercel (Express API) ──► MongoDB Atlas
@@ -63,6 +63,8 @@ About the second site:
   Windows path before the build sees it: use `MSYS_NO_PATHCONV=1`, PowerShell, or the CI.
 - **Canonical addresses, `og:url` and the sitemap still point at GitHub Pages**, which stays the
   primary site: they come from `SITE_URL` in `src/lib/seo.ts`, not from the base path.
+- **The first address, `online-store-beta-pearl.vercel.app`, still answers.** It stays in the project so
+  that older links keep working.
 - **Sessions are kept per origin**, so a visitor signs in on each site separately. Accounts, carts and
   orders are the same, because they live in the API.
 
@@ -72,7 +74,7 @@ The site learns where the API is when it is **built**, from the `VITE_API_URL` v
 ([`src/lib/api.ts`](../src/lib/api.ts)). CI sets it from the repository variable `API_URL`:
 
 - **Where:** repository _Settings → Secrets and variables → Actions → Variables_ → `API_URL`.
-- **Value:** the API address, `https://online-store-beta-pearl.vercel.app`. It is public, so it is
+- **Value:** the API address, `https://nms-store.vercel.app`. It is public, so it is
   a variable, not a secret.
 - **Keep it set.** Without it a production build calls a relative `/api/products` on
   `github.io`, which does not exist, and the deploy-time API check is skipped.
@@ -121,8 +123,8 @@ The policy is written in two places, and checks fail when they are wrong:
 To look at a deployed site, from the outside:
 
 ```bash
-curl -sI https://online-store-beta-pearl.vercel.app/ | grep -i -E "content-security|x-frame|x-content-type|referrer-policy|permissions-policy"
-SITE_URL=https://netanel1010.github.io/online-store/ API_URL=https://online-store-beta-pearl.vercel.app npm run check:site
+curl -sI https://nms-store.vercel.app/ | grep -i -E "content-security|x-frame|x-content-type|referrer-policy|permissions-policy"
+SITE_URL=https://netanel1010.github.io/online-store/ API_URL=https://nms-store.vercel.app npm run check:site
 ```
 
 The first shows the headers (Vercel only: GitHub Pages sends none of them). `check:site` reads the home page,
@@ -165,13 +167,13 @@ To roll back, revert the commit on `main`: CI and Vercel deploy the reverted sta
 The production endpoints are public and read-only:
 
 ```bash
-curl https://online-store-beta-pearl.vercel.app/api/health
+curl https://nms-store.vercel.app/api/health
 # {"status":"ok","uptime":...,"timestamp":"..."}
 
-curl https://online-store-beta-pearl.vercel.app/api/health/ready
+curl https://nms-store.vercel.app/api/health/ready
 # {"status":"ok","database":"up"}
 
-curl "https://online-store-beta-pearl.vercel.app/api/products?limit=1"
+curl "https://nms-store.vercel.app/api/products?limit=1"
 # {"items":[{...}],"page":1,"limit":1,"total":...,"totalPages":...}
 ```
 
@@ -179,13 +181,13 @@ curl "https://online-store-beta-pearl.vercel.app/api/products?limit=1"
 the site and not for other origins, one product, `404 product_not_found`):
 
 ```bash
-API_URL=https://online-store-beta-pearl.vercel.app SITE_ORIGIN=https://netanel1010.github.io npm run check:api
+API_URL=https://nms-store.vercel.app SITE_ORIGIN=https://netanel1010.github.io npm run check:api
 ```
 
 On PowerShell:
 
 ```powershell
-$env:API_URL="https://online-store-beta-pearl.vercel.app"; $env:SITE_ORIGIN="https://netanel1010.github.io"; npm run check:api
+$env:API_URL="https://nms-store.vercel.app"; $env:SITE_ORIGIN="https://netanel1010.github.io"; npm run check:api
 ```
 
 `npm run check:site` does the same for the deployed site, from outside (the home page mounts the app under
@@ -194,7 +196,7 @@ an unknown address answers 404 with `noindex`, and every one of these pages carr
 and allows no other site):
 
 ```bash
-SITE_URL=https://netanel1010.github.io/online-store/ API_URL=https://online-store-beta-pearl.vercel.app npm run check:site
+SITE_URL=https://netanel1010.github.io/online-store/ API_URL=https://nms-store.vercel.app npm run check:site
 ```
 
 Both run in `smoke.yml`, by hand ([runbook](runbook.md#the-smoke-test)).
@@ -216,7 +218,7 @@ before the change being deployed. After Vercel has deployed a new API, run it by
 `STRICT_HARDENING=1` to make a missing header an error:
 
 ```bash
-STRICT_HARDENING=1 API_URL=https://online-store-beta-pearl.vercel.app SITE_ORIGIN=https://netanel1010.github.io npm run check:api
+STRICT_HARDENING=1 API_URL=https://nms-store.vercel.app SITE_ORIGIN=https://netanel1010.github.io npm run check:api
 ```
 
 ## Updating the products
