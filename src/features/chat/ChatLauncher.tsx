@@ -21,8 +21,11 @@ export function ChatLauncher() {
   const wasOpen = useRef(false)
 
   // The button is hidden while the window is open, so it can take the focus back only after that.
+  // It leaves the focus with what the visitor pressed to close the window, a search box for example.
   useEffect(() => {
-    if (wasOpen.current && !open) buttonRef.current?.focus()
+    const focused = document.activeElement
+    const free = !focused || focused === document.body || focused.closest('dialog:not([open])')
+    if (wasOpen.current && !open && free) buttonRef.current?.focus()
     wasOpen.current = open
   }, [open])
 

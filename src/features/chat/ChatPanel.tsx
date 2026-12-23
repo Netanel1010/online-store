@@ -21,6 +21,7 @@ import { CHAT_MESSAGE_MAX_LENGTH } from './limits'
 import { readReply } from './replyParts'
 import { useAboveKeyboard } from './useAboveKeyboard'
 import { useChat } from './useChat'
+import { useCloseOutside } from './useCloseOutside'
 import type { ChatTheme } from './useChatTheme'
 
 const SUGGESTIONS = [
@@ -73,6 +74,7 @@ export function ChatPanel({ open, theme, onToggleTheme, onClose, onAnswers }: Ch
   const answers = messages.filter((message) => message.from === 'assistant').length
 
   useAboveKeyboard(dialogRef, open)
+  useCloseOutside(dialogRef, open, isNarrow, onClose)
   useEffect(() => onAnswers(answers), [answers, onAnswers])
 
   const focusStart = () => (isTouch() ? dialogRef : inputRef).current?.focus()
