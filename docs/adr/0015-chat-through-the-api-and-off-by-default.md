@@ -35,6 +35,9 @@ depend on it: the server can be down, and a free daily quota can run out.
   The API takes email addresses and phone numbers out and passes the rating to a second workflow in
   n8n, which keeps it in a table for 90 days. A third workflow, started by hand, asks a model to
   suggest improvements. It changes nothing: the owner decides.
+- **A click beside the window closes it**, and so do its button and Escape. On a wide screen only a
+  click on an empty place does, because the page is meant to be used next to the chat. The
+  conversation and the draft stay.
 - The conversation is kept in the memory of the page: a reload, or an account that signs out, ends it.
 
 ## Consequences

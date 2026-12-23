@@ -257,6 +257,77 @@ describe('the chat', () => {
     expect(log()).toHaveTextContent('תשובה')
   })
 
+  describe('a click beside the window', () => {
+    async function openBesidePage() {
+      const user = userEvent.setup()
+      render(
+        <MemoryRouter>
+          <p>טקסט בדף</p>
+          <input aria-label="חיפוש" />
+          <button type="button">לסל</button>
+          <ChatLauncher />
+        </MemoryRouter>,
+      )
+      await user.click(launcher())
+      await screen.findByRole('dialog', { name: 'קייסי' })
+      return user
+    }
+    const page = () => screen.getByText('טקסט בדף')
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('closes it on an empty place, and keeps the conversation and the draft', async () => {
+      stubChat(() => answer({ reply: 'תשובה' }))
+      const user = await openBesidePage()
+      await user.type(input(), 'שאלה{Enter}')
+      await waitFor(() => expect(log()).toHaveTextContent('תשובה'))
+      await user.type(input(), 'עוד')
+
+      await user.click(page())
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(launcher()).toHaveFocus()
+      await user.click(launcher())
+      expect(log()).toHaveTextContent('תשובה')
+      expect(input()).toHaveValue('עוד')
+    })
+
+    it('leaves it open for a button or a field of the page, and for a click inside', async () => {
+      const user = await openBesidePage()
+      await user.click(screen.getByRole('button', { name: 'לסל' }))
+      await user.click(screen.getByRole('textbox', { name: 'חיפוש' }))
+      await user.click(screen.getByText('היי! מה בונים היום?'))
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+
+    it('leaves it open for a drag, and for a selection that began inside', async () => {
+      const user = await openBesidePage()
+      await user.pointer([
+        { keys: '[MouseLeft>]', target: page(), coords: { x: 0, y: 0 } },
+        { keys: '[/MouseLeft]', target: page(), coords: { x: 60, y: 0 } },
+      ])
+      await user.pointer([
+        { keys: '[MouseLeft>]', target: screen.getByText('היי! מה בונים היום?') },
+        { keys: '[/MouseLeft]', target: page() },
+      ])
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+
+    it('closes it on anything on a small screen, and leaves the focus where it was pressed', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes('max-width'),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }))
+      const user = await openBesidePage()
+      const search = screen.getByRole('textbox', { name: 'חיפוש' })
+
+      await user.click(search)
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(search).toHaveFocus()
+    })
+  })
+
   it('turns light and dark again with the button, and remembers it for the next visit', async () => {
     const user = await openChat()
     const dialog = screen.getByRole('dialog')

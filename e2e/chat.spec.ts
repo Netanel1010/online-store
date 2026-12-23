@@ -27,7 +27,12 @@ test('a visitor asks, follows the link to the product, and the conversation stay
   await expect(page).toHaveURL(/\/online-store\/products\/[^/]+$/)
   await expect(chat(page)).toContainText('קיבלתי: כרטיס מסך')
   // The page beside the window is still usable.
+  await page.getByRole('searchbox').first().click()
   await page.getByRole('searchbox').first().fill('intel')
+  await expect(chat(page)).toBeVisible()
+  // A click on an empty place closes it.
+  await page.getByRole('main').click({ position: { x: 3, y: 3 } })
+  await expect(chat(page)).toBeHidden()
 })
 
 test('a visitor rates an answer and says what was wrong with it', async ({ page }) => {
@@ -76,7 +81,22 @@ test('the window can be light, and stays so after a reload', async ({ page }) =>
 })
 
 test.describe('on a phone', () => {
-  test.use({ viewport: { width: 320, height: 568 } })
+  test.use({ viewport: { width: 320, height: 568 }, hasTouch: true })
+
+  test('scrolling the page leaves the chat open, and a tap beside it closes it', async ({
+    page,
+  }) => {
+    await page.goto('')
+    await launcher(page).tap()
+    await expect(chat(page)).toBeVisible()
+    await page.mouse.move(160, 90)
+    await page.mouse.wheel(0, 300)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
+    await expect(chat(page)).toBeVisible()
+
+    await page.touchscreen.tap(160, 100)
+    await expect(chat(page)).toBeHidden()
+  })
 
   test('the chat floats over the page, fits it, and makes way for the page of a link', async ({
     page,
