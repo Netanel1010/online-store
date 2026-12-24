@@ -42,7 +42,8 @@ depend on it: the server can be down, and a free daily quota can run out.
 
 ## Consequences
 
-- Answers arrive whole, not word by word, and have to be ready within 22 seconds.
+- Answers arrive whole, and have to be ready within 22 seconds. The window then writes them word by
+  word, for about a second at most, and at once for a visitor who asked for less motion.
 - The limits are in the memory of each instance ([0010](0010-in-house-limits-and-headers.md)), so
   somebody determined can use up the free quota of the day. That stops the chat and costs nothing.
 - n8n keeps the text of conversations in its execution log, and the contact details a visitor asks to
