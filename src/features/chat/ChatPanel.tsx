@@ -1,6 +1,6 @@
 import {
+  useCallback,
   useEffect,
-  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -14,11 +14,11 @@ import { INFO_PAGES } from '@/lib/infoPages'
 import './chat.css'
 import { AssistantFigure } from './AssistantFigure'
 import { ASSISTANT_NAME } from './assistantName'
-import { ChatProducts } from './ChatProducts'
 import { ChatRating } from './ChatRating'
+import { AssistantBubble, ChatReply, Writer } from './ChatReply'
 import type { ChatFailure } from './chatService'
+import { CopyAnswer } from './CopyAnswer'
 import { CHAT_MESSAGE_MAX_LENGTH } from './limits'
-import { readReply } from './replyParts'
 import { useAboveKeyboard } from './useAboveKeyboard'
 import { useChat } from './useChat'
 import { useCloseOutside } from './useCloseOutside'
@@ -90,7 +90,7 @@ export function ChatPanel({ open, theme, onToggleTheme, onClose, onAnswers }: Ch
 
   // A new answer is read from its first line, so that is what comes into view, however long it is.
   // Anything else (what the visitor wrote, a failure) is short: the end of the conversation.
-  useEffect(() => {
+  const showLatest = useCallback(() => {
     const log = logRef.current
     if (!log) return
     const last = log.querySelector<HTMLElement>('[data-message]:last-of-type')
@@ -100,7 +100,8 @@ export function ChatPanel({ open, theme, onToggleTheme, onClose, onAnswers }: Ch
     }
     const answered = !waiting && !failure && messages.at(-1)?.from === 'assistant'
     log.scrollTop = answered && last ? last.offsetTop - 12 : log.scrollHeight
-  }, [messages, waiting, failure, open])
+  }, [messages, waiting, failure])
+  useEffect(showLatest, [showLatest, open])
 
   const submit = (text: string) => {
     const message = text.trim()
@@ -214,15 +215,31 @@ export function ChatPanel({ open, theme, onToggleTheme, onClose, onAnswers }: Ch
           {messages.map((message) =>
             message.from === 'visitor' ? (
               <div key={message.id} data-message className="motion-safe:animate-chat-in">
+                <div className="text-end">
+                  <Writer>את/ה</Writer>
+                </div>
                 <p className="ms-auto w-fit max-w-[84%] rounded-[1.25rem] rounded-ee-md bg-(--chat-accent) px-3.5 py-2 leading-relaxed break-words whitespace-pre-wrap text-(--chat-on-accent)">
-                  <span className="sr-only">אתם: </span>
                   {message.text}
                 </p>
               </div>
             ) : (
               <div key={message.id} data-message className="motion-safe:animate-chat-in">
-                <Reply text={message.text} onFollow={onFollow} />
-                {message.rate && <ChatRating {...message.rate} answer={message.text} />}
+                <ChatReply
+                  text={message.text}
+                  animate={open && matches('(prefers-reduced-motion: no-preference)')}
+                  onFollow={onFollow}
+                  onGrow={showLatest}
+                >
+                  {message.rate ? (
+                    <ChatRating {...message.rate} answer={message.text}>
+                      <CopyAnswer answer={message.text} />
+                    </ChatRating>
+                  ) : (
+                    <div className="mt-1 -ms-2.5 flex">
+                      <CopyAnswer answer={message.text} />
+                    </div>
+                  )}
+                </ChatReply>
               </div>
             ),
           )}
@@ -286,38 +303,6 @@ export function ChatPanel({ open, theme, onToggleTheme, onClose, onAnswers }: Ch
   )
 }
 
-function Answer({ children }: { children: ReactNode }) {
-  return <p className="leading-relaxed break-words whitespace-pre-wrap">{children}</p>
-}
-
-function Reply({ text, onFollow }: { text: string; onFollow: () => void }) {
-  const { parts, productIds } = useMemo(() => readReply(text), [text])
-  return (
-    <div className="space-y-2">
-      {parts.length > 0 && (
-        <Answer>
-          <span className="sr-only">העוזר: </span>
-          {parts.map((part, index) =>
-            'to' in part ? (
-              <Link
-                key={index}
-                to={part.to}
-                onClick={onFollow}
-                className="rounded font-medium text-(--chat-accent) underline underline-offset-4"
-              >
-                {part.text}
-              </Link>
-            ) : (
-              part.text
-            ),
-          )}
-        </Answer>
-      )}
-      {productIds.length > 0 && <ChatProducts ids={productIds} onFollow={onFollow} />}
-    </div>
-  )
-}
-
 /** Three dots while the answer is written, and a word about it when it takes long. */
 function Waiting() {
   const [long, setLong] = useState(false)
@@ -326,13 +311,18 @@ function Waiting() {
     return () => clearTimeout(timer)
   }, [])
   return (
-    <div className="flex items-center gap-2.5 py-1 font-semibold text-(--chat-accent) motion-safe:animate-chat-in">
-      <span className="flex gap-1" aria-hidden="true">
-        <span className="size-2 rounded-full bg-current motion-safe:animate-chat-dot" />
-        <span className="size-2 rounded-full bg-current [animation-delay:150ms] motion-safe:animate-chat-dot" />
-        <span className="size-2 rounded-full bg-current [animation-delay:300ms] motion-safe:animate-chat-dot" />
-      </span>
-      {long ? 'זה לוקח קצת יותר זמן, עוד רגע…' : 'כותב תשובה…'}
+    <div className="motion-safe:animate-chat-in">
+      <Writer>{ASSISTANT_NAME}</Writer>
+      <AssistantBubble>
+        <div className="flex items-center gap-2.5 font-semibold text-(--chat-accent)">
+          <span className="flex gap-1" aria-hidden="true">
+            <span className="size-2 rounded-full bg-current motion-safe:animate-chat-dot" />
+            <span className="size-2 rounded-full bg-current [animation-delay:150ms] motion-safe:animate-chat-dot" />
+            <span className="size-2 rounded-full bg-current [animation-delay:300ms] motion-safe:animate-chat-dot" />
+          </span>
+          {long ? 'זה לוקח קצת יותר זמן, עוד רגע…' : 'כותב תשובה…'}
+        </div>
+      </AssistantBubble>
     </div>
   )
 }

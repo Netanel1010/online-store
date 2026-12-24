@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ThumbIcon } from '@/components/icons'
 import { sendRating, type AnswerRating } from './chatService'
 import { FEEDBACK_REASONS, type FeedbackReason } from './feedbackReasons'
@@ -12,7 +12,15 @@ const REASON_LABELS: Record<FeedbackReason, string> = {
 type Choice = Pick<AnswerRating, 'rating' | 'reason'>
 
 /** Two thumbs under an answer, and after a thumb down three reasons to choose from. */
-export function ChatRating({ id, question, answer }: Omit<AnswerRating, 'rating' | 'reason'>) {
+export function ChatRating({
+  id,
+  question,
+  answer,
+  children,
+}: Omit<AnswerRating, 'rating' | 'reason'> & {
+  /** More buttons for the row of the thumbs. */
+  children?: ReactNode
+}) {
   const [choice, setChoice] = useState<Choice | null>(null)
   const [failed, setFailed] = useState(false)
   const latest = useRef(0)
@@ -55,6 +63,7 @@ export function ChatRating({ id, question, answer }: Omit<AnswerRating, 'rating'
           pressed={choice?.rating === 'down'}
           onPress={() => void choose({ rating: 'down' })}
         />
+        {children}
       </div>
       <div ref={moreRef}>
         <p

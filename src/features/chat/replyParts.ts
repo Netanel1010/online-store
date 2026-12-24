@@ -21,6 +21,14 @@ function storePath(address: string): string | null {
   return `/${href.slice(SITE_URL.length).replace(/^\/+/, '')}`
 }
 
+const withoutBold = (reply: string) => reply.replace(/\*\*([^*\n]+)\*\*/g, '$1')
+
+/** An answer as plain text to paste elsewhere: every address stays, after its label. */
+export const replyToCopy = (reply: string) =>
+  withoutBold(reply).replace(LINK, (whole, label?: string, address?: string) =>
+    label ? `${label}: ${address}` : whole,
+  )
+
 /** The product a path shows. Only what the API accepts as an id, so one odd id cannot fail the rest. */
 const productOf = (path: string) =>
   /^\/products\/([A-Za-z0-9][A-Za-z0-9._-]{0,63})\/?$/.exec(path)?.[1]
@@ -37,8 +45,7 @@ const LEFTOVER = /[\s,–—-]*(?:(?:לפרטים|פרטים|קישור|לינק
  */
 export function readReply(reply: string): Reply {
   const productIds = new Set<string>()
-  const lines = reply
-    .replace(/\*\*([^*\n]+)\*\*/g, '$1')
+  const lines = withoutBold(reply)
     .split('\n')
     .map((line) => readLine(line, productIds))
     // A line that held nothing but addresses is gone, and a gap is never more than one line.

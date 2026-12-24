@@ -235,6 +235,108 @@ describe('the chat', () => {
     expect(launcher()).toBeInTheDocument()
   })
 
+  it('says above every message who wrote it', async () => {
+    stubChat(() => answer({ reply: 'תשובה' }))
+    const user = await openChat()
+    await user.type(input(), 'שאלה{Enter}')
+    await waitFor(() => expect(log()).toHaveTextContent('תשובה'))
+
+    const said = [...log().querySelectorAll('[data-message]')].map((node) => node.textContent)
+    expect(said[0]).toBe('את/השאלה')
+    expect(said[1]).toMatch(/^קייסיתשובה/)
+  })
+
+  it('copies an answer with its addresses, also when answers cannot be rated', async () => {
+    const address = 'https://netanel1010.github.io/online-store/products/A-1'
+    stubChat(() => answer({ reply: `**כרטיס** טוב\n[לעמוד](${address})` }))
+    const user = await openChat()
+    await user.type(input(), 'שאלה{Enter}')
+
+    await user.click(await screen.findByRole('button', { name: 'העתקת התשובה' }))
+
+    expect(await screen.findByText('הועתק')).toBeInTheDocument()
+    expect(await navigator.clipboard.readText()).toBe(`כרטיס טוב\nלעמוד: ${address}`)
+  })
+
+  it('says when the browser did not let it copy', async () => {
+    stubChat(() => answer({ reply: 'תשובה' }))
+    const user = await openChat()
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('blocked'))
+    await user.type(input(), 'שאלה{Enter}')
+
+    await user.click(await screen.findByRole('button', { name: 'העתקת התשובה' }))
+
+    expect(await screen.findByText('ההעתקה לא הצליחה')).toBeInTheDocument()
+  })
+
+  describe('writing an answer', () => {
+    const words = 'המעבד ולוח האם חייבים להתאים'
+    const link = '[לעמוד המוצר](https://netanel1010.github.io/online-store/products/A-1) בחנות'
+    let frames: FrameRequestCallback[] = []
+    /** Runs what waits for the next frame, this long after the answer came. */
+    const after = (ms: number) =>
+      act(async () => frames.splice(0).forEach((frame) => frame(ms + 1)))
+
+    function allowMotion(allowed: boolean) {
+      frames = []
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes(allowed ? 'no-preference' : 'reduce)'),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }))
+      vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame))
+      vi.stubGlobal('cancelAnimationFrame', () => {})
+    }
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('shows the words one after the other, and what belongs under them at the end', async () => {
+      allowMotion(true)
+      stubChat(() => answer({ reply: `${words} ${link}`, canRate: true }))
+      const user = await openChat()
+      await user.type(input(), 'שאלה{Enter}')
+      await waitFor(() => expect(screen.queryByText('כותב תשובה…')).not.toBeInTheDocument())
+
+      await after(0)
+      await after(60)
+      // Whole words only, and nothing of it is read out before it is complete.
+      const begun = screen.getByText(/^המעבד/)
+      expect(words.startsWith(begun.textContent)).toBe(true)
+      expect(begun.textContent).toMatch(/[א-ת]$/)
+      expect(begun.textContent).not.toBe(words)
+      expect(begun.closest('[aria-hidden="true"]')).not.toBeNull()
+      expect(screen.queryByRole('button', { name: 'התשובה עזרה' })).not.toBeInTheDocument()
+
+      await after(5000)
+      const whole = screen.getByRole('link', { name: 'לעמוד המוצר' }).closest('p')!
+      expect(whole).toHaveTextContent(`${words} לעמוד המוצר בחנות`)
+      expect(whole.closest('[aria-hidden="true"]')).toBeNull()
+      expect(screen.getByRole('button', { name: 'התשובה עזרה' })).toBeInTheDocument()
+    })
+
+    it('shows it whole to somebody who asked for less motion', async () => {
+      allowMotion(false)
+      stubChat(() => answer({ reply: words, canRate: true }))
+      const user = await openChat()
+      await user.type(input(), 'שאלה{Enter}')
+
+      expect(await screen.findByRole('button', { name: 'התשובה עזרה' })).toBeInTheDocument()
+      expect(log()).toHaveTextContent(words)
+    })
+
+    it('has it ready when it came while the window was closed', async () => {
+      allowMotion(true)
+      let finish: (response: Response) => void = () => {}
+      stubChat(() => new Promise<Response>((resolve) => (finish = resolve)))
+      const user = await openChat()
+      await user.type(input(), 'שאלה{Enter}')
+      await user.keyboard('{Escape}')
+      await act(async () => finish(answer({ reply: words })))
+
+      await user.click(screen.getByRole('button', { name: /יש תשובה חדשה/ }))
+      expect(log()).toHaveTextContent(words)
+    })
+  })
+
   it('says how long to wait after too many messages', async () => {
     stubChat(() => answer({}, { status: 429, headers: { 'Retry-After': '1500' } }))
     const user = await openChat()
