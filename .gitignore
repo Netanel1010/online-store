@@ -38,3 +38,6 @@ Thumbs.db
 
 # Generated PDF and DOCX copies of the project documents (the Markdown in docs/project is the source)
 docs/project/artifacts/
+
+# The n8n files of the chat assistant stay on this computer
+smart-pc-assistant/
